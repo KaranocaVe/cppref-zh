@@ -25,7 +25,7 @@ const SCOPE_TABS: { id: PaletteTab; label: string }[] = [
   { id: 'cpp', label: 'C++' },
   { id: 'c', label: 'C' },
   { id: 'header', label: '标头' },
-  { id: 'glossary', label: '双语术语' },
+  { id: 'glossary', label: '术语' },
 ];
 
 export function CommandPalette() {
@@ -142,7 +142,6 @@ export function CommandPalette() {
     return () => window.removeEventListener('keydown', onKey);
   }, [searchOpen, resultCount, activeIdx, scope, docResults, glossaryResults, navigate, setSearchOpen]);
 
-  // Keep active row scrolled into view
   useEffect(() => {
     const el = listRef.current?.querySelector<HTMLElement>(`[data-idx="${activeIdx}"]`);
     el?.scrollIntoView({ block: 'nearest' });
@@ -152,37 +151,42 @@ export function CommandPalette() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/55 px-4 pt-[10vh] backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 px-4 pt-[11vh] backdrop-blur-[3px]"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) setSearchOpen(false);
       }}
       role="dialog"
       aria-modal="true"
-      aria-label="全站快速检索"
+      aria-label="全站检索"
     >
       <div className="relative w-full max-w-2xl overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-2xl">
-        <BorderBeam size={180} duration={10} colorFrom="#097df6" colorTo="#a855f7" borderWidth={1.25} />
+        <BorderBeam
+          size={160}
+          duration={9}
+          colorFrom="#71717a"
+          colorTo="#097df6"
+          borderWidth={1}
+        />
 
-        {/* Input row */}
-        <div className="flex items-center gap-3 border-b border-border px-4 py-3.5">
+        <div className="flex items-center gap-3 border-b border-border px-4 py-3">
           {loading ? (
-            <Loader2 className="h-4.5 w-4.5 shrink-0 animate-spin text-primary" />
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />
           ) : (
-            <Search className="h-4.5 w-4.5 shrink-0 text-primary" />
+            <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
           )}
           <input
             ref={inputRef}
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="输入 C++ 符号、标头或中文概念，如 std::vector、ranges、协程、<memory>…"
+            placeholder="搜索 std::vector、std::ranges、<memory>、协程…"
             className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery('')}
-              className="rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"
+              className="rounded p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"
               aria-label="清空"
             >
               <X className="h-3.5 w-3.5" />
@@ -191,14 +195,13 @@ export function CommandPalette() {
           <button
             type="button"
             onClick={() => setSearchOpen(false)}
-            className="rounded-md border border-border px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground hover:text-foreground"
+            className="rounded border border-border px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground hover:text-foreground"
           >
             ESC
           </button>
         </div>
 
-        {/* Scope tabs */}
-        <div className="flex items-center justify-between gap-2 border-b border-border/70 bg-muted/35 px-4 py-2">
+        <div className="flex items-center justify-between gap-2 border-b border-border/70 px-4 py-1.5">
           <div className="flex items-center gap-1">
             {SCOPE_TABS.map((tab) => (
               <button
@@ -206,9 +209,9 @@ export function CommandPalette() {
                 type="button"
                 onClick={() => setScope(tab.id)}
                 className={cn(
-                  'rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
+                  'rounded-md px-2.5 py-1 text-xs transition-colors',
                   scope === tab.id
-                    ? 'bg-primary text-primary-foreground shadow-2xs'
+                    ? 'bg-foreground font-medium text-background'
                     : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
                 )}
               >
@@ -216,125 +219,104 @@ export function CommandPalette() {
               </button>
             ))}
           </div>
-          <span className="hidden text-[11px] text-muted-foreground sm:inline">
-            {searchIndex ? `已索引 ${searchIndex.length.toLocaleString()} 页` : '加载索引中…'}
+          <span className="hidden font-mono text-[11px] text-muted-foreground sm:inline">
+            {searchIndex ? `${searchIndex.length.toLocaleString()} 页` : '载入索引…'}
           </span>
         </div>
 
-        {/* Results */}
-        <div ref={listRef} className="max-h-[56vh] overflow-y-auto p-2">
-          {/* Quick bookmarks & recents strip when empty query */}
+        <div ref={listRef} className="max-h-[54vh] overflow-y-auto p-1.5">
           {!query.trim() && scope !== 'glossary' && (bookmarks.length > 0 || recents.length > 0) && (
-            <div className="mb-2 space-y-2 border-b border-border/60 px-2 pb-2.5">
+            <div className="mb-1.5 space-y-2 border-b border-border/60 px-2.5 py-2">
               {bookmarks.length > 0 && (
-                <div>
-                  <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
-                    <Star className="h-3 w-3 text-amber-500" />
-                    <span>我的收藏</span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {bookmarks.slice(0, 6).map((b) => (
-                      <button
-                        key={b.slug}
-                        type="button"
-                        onClick={() => selectDoc(b.slug)}
-                        className="rounded-md border border-border bg-card px-2 py-1 font-mono text-xs text-foreground transition-colors hover:border-primary/40 hover:text-primary"
-                      >
-                        {b.title}
-                      </button>
-                    ))}
-                  </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Star className="h-3 w-3 shrink-0 text-amber-500" />
+                  {bookmarks.slice(0, 6).map((b) => (
+                    <button
+                      key={b.slug}
+                      type="button"
+                      onClick={() => selectDoc(b.slug)}
+                      className="rounded-md border border-border bg-background px-2 py-0.5 font-mono text-xs text-foreground hover:border-foreground/30"
+                    >
+                      {b.title}
+                    </button>
+                  ))}
                 </div>
               )}
               {recents.length > 0 && (
-                <div>
-                  <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
-                    <Clock className="h-3 w-3" />
-                    <span>最近阅读</span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {recents.slice(0, 6).map((r) => (
-                      <button
-                        key={r.slug}
-                        type="button"
-                        onClick={() => selectDoc(r.slug)}
-                        className="rounded-md bg-secondary/80 px-2 py-1 text-xs text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-                      >
-                        {r.title}
-                      </button>
-                    ))}
-                  </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Clock className="h-3 w-3 shrink-0 text-muted-foreground" />
+                  {recents.slice(0, 6).map((r) => (
+                    <button
+                      key={r.slug}
+                      type="button"
+                      onClick={() => selectDoc(r.slug)}
+                      className="rounded-md bg-secondary px-2 py-0.5 text-xs text-foreground hover:bg-secondary/70"
+                    >
+                      {r.title}
+                    </button>
+                  ))}
                 </div>
               )}
             </div>
           )}
 
           {scope !== 'glossary' ? (
-            <>
-              {!query.trim() && (
-                <div className="px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
-                  高频推荐条目
-                </div>
-              )}
-              {docResults.length === 0 ? (
-                <div className="py-12 text-center text-sm text-muted-foreground">
-                  {loading ? '正在载入 6,734 页中文索引…' : `未找到与「${query}」匹配的文档条目`}
-                </div>
-              ) : (
-                docResults.map((entry, idx) => (
-                  <button
-                    key={entry.s}
-                    type="button"
-                    data-idx={idx}
-                    onMouseEnter={() => setActiveIdx(idx)}
-                    onClick={() => selectDoc(entry.s)}
-                    className={cn(
-                      'flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors',
-                      idx === activeIdx
-                        ? 'bg-accent text-accent-foreground'
-                        : 'hover:bg-secondary/70',
+            docResults.length === 0 ? (
+              <div className="py-12 text-center text-sm text-muted-foreground">
+                {loading ? '载入索引…' : `无匹配条目：${query}`}
+              </div>
+            ) : (
+              docResults.map((entry, idx) => (
+                <button
+                  key={entry.s}
+                  type="button"
+                  data-idx={idx}
+                  onMouseEnter={() => setActiveIdx(idx)}
+                  onClick={() => selectDoc(entry.s)}
+                  className={cn(
+                    'flex w-full items-start gap-2.5 rounded-lg px-3 py-2 text-left transition-colors',
+                    idx === activeIdx ? 'bg-secondary text-foreground' : 'hover:bg-secondary/60',
+                  )}
+                >
+                  <span className="mt-0.5 text-muted-foreground">
+                    {entry.l === 'c' ? (
+                      <FileCode2 className="h-3.5 w-3.5" />
+                    ) : (
+                      <BookOpen className="h-3.5 w-3.5" />
                     )}
-                  >
-                    <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-primary">
-                      {entry.l === 'c' ? (
-                        <FileCode2 className="h-3.5 w-3.5" />
-                      ) : (
-                        <BookOpen className="h-3.5 w-3.5" />
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="truncate font-mono text-sm font-semibold text-foreground">
-                          {entry.t}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="truncate font-mono text-[13px] font-medium text-foreground">
+                        {entry.t}
+                      </span>
+                      {entry.h && (
+                        <span className="font-mono text-[11px] text-muted-foreground">
+                          {entry.h}
                         </span>
-                        {entry.h && (
-                          <span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                            {entry.h}
-                          </span>
-                        )}
-                        {entry.v && (
-                          <span className="rounded-full border border-primary/25 bg-primary/10 px-1.5 py-0.2 font-mono text-[10px] font-medium text-primary">
-                            {entry.v}
-                          </span>
-                        )}
-                      </div>
-                      <div className="mt-0.5 truncate text-xs text-muted-foreground">
-                        {entry.d || entry.s}
-                      </div>
-                    </div>
-                    <ArrowRight
-                      className={cn(
-                        'mt-1.5 h-3.5 w-3.5 shrink-0 transition-opacity',
-                        idx === activeIdx ? 'opacity-100 text-primary' : 'opacity-0',
                       )}
-                    />
-                  </button>
-                ))
-              )}
-            </>
+                      {entry.v && (
+                        <span className="rounded border border-border bg-background px-1.5 py-px font-mono text-[10px] text-muted-foreground">
+                          {entry.v}
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 truncate text-xs text-muted-foreground">
+                      {entry.d || entry.s}
+                    </div>
+                  </div>
+                  <ArrowRight
+                    className={cn(
+                      'mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground transition-opacity',
+                      idx === activeIdx ? 'opacity-100' : 'opacity-0',
+                    )}
+                  />
+                </button>
+              ))
+            )
           ) : glossaryResults.length === 0 ? (
             <div className="py-12 text-center text-sm text-muted-foreground">
-              {glossary ? `未找到匹配「${query}」的双语术语` : '正在加载中英文术语词典…'}
+              {glossary ? `无匹配术语：${query}` : '载入词典…'}
             </div>
           ) : (
             glossaryResults.map((term, idx) => (
@@ -348,21 +330,17 @@ export function CommandPalette() {
                   navigate(`/glossary?q=${encodeURIComponent(term.en || term.zh)}`);
                 }}
                 className={cn(
-                  'flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors',
-                  idx === activeIdx ? 'bg-accent' : 'hover:bg-secondary/70',
+                  'flex w-full items-start gap-2.5 rounded-lg px-3 py-2 text-left transition-colors',
+                  idx === activeIdx ? 'bg-secondary' : 'hover:bg-secondary/60',
                 )}
               >
-                <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-primary">
-                  <BookText className="h-3.5 w-3.5" />
-                </div>
+                <BookText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-sm font-semibold text-foreground">
+                    <span className="font-mono text-[13px] font-medium text-foreground">
                       {term.en}
                     </span>
-                    <span className="rounded bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary">
-                      {term.zh}
-                    </span>
+                    <span className="text-xs text-muted-foreground">{term.zh}</span>
                   </div>
                   <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
                     {term.explanation}
@@ -373,19 +351,20 @@ export function CommandPalette() {
           )}
         </div>
 
-        {/* Footer hints */}
-        <div className="flex items-center justify-between border-t border-border/70 bg-muted/35 px-4 py-2 text-[11px] text-muted-foreground">
+        <div className="flex items-center justify-between border-t border-border/70 px-4 py-1.5 text-[11px] text-muted-foreground">
           <div className="flex items-center gap-3">
             <span className="inline-flex items-center gap-1">
-              <kbd className="rounded border border-border bg-card px-1 font-mono text-[10px]">↑↓</kbd>
-              切换
+              <kbd className="rounded border border-border bg-background px-1 font-mono text-[10px]">
+                ↑↓
+              </kbd>
+              选择
             </span>
             <span className="inline-flex items-center gap-1">
               <CornerDownLeft className="h-3 w-3" />
-              打开
+              跳转
             </span>
           </div>
-          <span>支持英文符号、头文件尖括号与中文术语检索</span>
+          <span className="font-mono">⌘K / /</span>
         </div>
       </div>
     </div>

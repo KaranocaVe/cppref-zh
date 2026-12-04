@@ -11,12 +11,6 @@ export interface DocArticleBodyProps {
   onHashNavigate?: (hash: string) => void;
 }
 
-const COPY_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`;
-
-const CHECK_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`;
-
-const PLAY_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>`;
-
 function encodeBase64Utf8(str: string): string {
   const bytes = new TextEncoder().encode(str);
   let binary = '';
@@ -81,7 +75,6 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
 
 interface CodeBlockMeta {
   badge: string;
-  dotColor: string;
   isOutput: boolean;
   godboltLang: 'c++' | 'c' | null;
 }
@@ -96,7 +89,6 @@ function detectCodeBlockMeta(block: HTMLElement, pageLang: 'cpp' | 'c' | 'meta')
   ) {
     return {
       badge: '输出',
-      dotColor: '#94a3b8',
       isOutput: true,
       godboltLang: null,
     };
@@ -104,7 +96,6 @@ function detectCodeBlockMeta(block: HTMLElement, pageLang: 'cpp' | 'c' | 'meta')
   if (cls.contains('mw-highlight-lang-c')) {
     return {
       badge: 'C',
-      dotColor: '#10b981',
       isOutput: false,
       godboltLang: 'c',
     };
@@ -112,7 +103,6 @@ function detectCodeBlockMeta(block: HTMLElement, pageLang: 'cpp' | 'c' | 'meta')
   if (cls.contains('mw-highlight-lang-cpp')) {
     return {
       badge: 'C++',
-      dotColor: '#097df6',
       isOutput: false,
       godboltLang: 'c++',
     };
@@ -120,14 +110,12 @@ function detectCodeBlockMeta(block: HTMLElement, pageLang: 'cpp' | 'c' | 'meta')
   if (pageLang === 'c') {
     return {
       badge: 'C',
-      dotColor: '#10b981',
       isOutput: false,
       godboltLang: 'c',
     };
   }
   return {
     badge: 'C++',
-    dotColor: '#097df6',
     isOutput: false,
     godboltLang: 'c++',
   };
@@ -194,7 +182,7 @@ export function DocArticleBody({
       wrap.appendChild(table);
     });
 
-    // 3. Enhance standalone code blocks & example blocks with shell + toolbar
+    // 3. Enhance standalone code blocks & example blocks with quiet monochrome toolbar
     const codeCandidates = container.querySelectorAll<HTMLElement>(
       'div.mw-highlight:not(td .mw-highlight):not(span .mw-highlight), .t-example .mw-highlight',
     );
@@ -218,39 +206,20 @@ export function DocArticleBody({
       const toolbar = document.createElement('div');
       toolbar.className = 'cppref-code-toolbar';
 
-      // Left language badge
-      const langBadge = document.createElement('span');
-      langBadge.className =
-        'inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold tracking-wide text-muted-foreground';
-      const dot = document.createElement('span');
-      dot.className = 'inline-block h-2 w-2 rounded-full';
-      dot.style.backgroundColor = meta.dotColor;
-      const langText = document.createElement('span');
-      langText.textContent = meta.badge;
-      langBadge.appendChild(dot);
-      langBadge.appendChild(langText);
+      // Left: plain monospace language label
+      const langLabel = document.createElement('span');
+      langLabel.className = 'font-mono text-[11px] font-medium tracking-wide text-muted-foreground';
+      langLabel.textContent = meta.badge;
 
-      // Right actions group
+      // Right: quiet monochrome ghost actions (复制 · Godbolt ↗)
       const actions = document.createElement('div');
-      actions.className = 'flex items-center gap-1.5';
-
-      if (runnable && meta.godboltLang) {
-        const runLink = document.createElement('a');
-        runLink.href = buildGodboltUrl(code, meta.godboltLang);
-        runLink.target = '_blank';
-        runLink.rel = 'noopener noreferrer';
-        runLink.title = '在 Compiler Explorer (Godbolt) 中编译运行此示例';
-        runLink.className =
-          'inline-flex items-center gap-1 rounded-md border border-primary/25 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary no-underline transition-colors hover:bg-primary/15 hover:no-underline';
-        runLink.innerHTML = `${PLAY_ICON_SVG}<span>在 Godbolt 运行</span>`;
-        actions.appendChild(runLink);
-      }
+      actions.className = 'flex items-center gap-1';
 
       const copyBtn = document.createElement('button');
       copyBtn.type = 'button';
       copyBtn.className =
-        'inline-flex cursor-pointer items-center gap-1 rounded-md border border-border bg-card/80 px-2 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground';
-      copyBtn.innerHTML = `${COPY_ICON_SVG}<span>复制代码</span>`;
+        'cursor-pointer rounded px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-secondary/80 hover:text-foreground';
+      copyBtn.textContent = '复制';
 
       let resetTimer: number | undefined;
       copyBtn.addEventListener(
@@ -258,22 +227,12 @@ export function DocArticleBody({
         () => {
           void copyTextToClipboard(code).then((ok) => {
             if (!ok || ac.signal.aborted) return;
-            copyBtn.innerHTML = `${CHECK_ICON_SVG}<span>已复制 ✓</span>`;
-            copyBtn.classList.add(
-              'border-emerald-500/40',
-              'bg-emerald-500/10',
-              'text-emerald-600',
-              'dark:text-emerald-400',
-            );
+            copyBtn.textContent = '已复制';
+            copyBtn.classList.add('text-foreground');
             if (resetTimer !== undefined) window.clearTimeout(resetTimer);
             resetTimer = window.setTimeout(() => {
-              copyBtn.innerHTML = `${COPY_ICON_SVG}<span>复制代码</span>`;
-              copyBtn.classList.remove(
-                'border-emerald-500/40',
-                'bg-emerald-500/10',
-                'text-emerald-600',
-                'dark:text-emerald-400',
-              );
+              copyBtn.textContent = '复制';
+              copyBtn.classList.remove('text-foreground');
             }, 1800);
             timers.push(resetTimer);
           });
@@ -282,7 +241,26 @@ export function DocArticleBody({
       );
 
       actions.appendChild(copyBtn);
-      toolbar.appendChild(langBadge);
+
+      if (runnable && meta.godboltLang) {
+        const sep = document.createElement('span');
+        sep.className = 'select-none text-[11px] text-muted-foreground/45';
+        sep.setAttribute('aria-hidden', 'true');
+        sep.textContent = '·';
+        actions.appendChild(sep);
+
+        const runLink = document.createElement('a');
+        runLink.href = buildGodboltUrl(code, meta.godboltLang);
+        runLink.target = '_blank';
+        runLink.rel = 'noopener noreferrer';
+        runLink.title = '在 Compiler Explorer (Godbolt) 中编译运行此示例';
+        runLink.className =
+          'rounded px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground! no-underline! transition-colors hover:bg-secondary/80 hover:text-foreground! hover:no-underline!';
+        runLink.textContent = 'Godbolt ↗';
+        actions.appendChild(runLink);
+      }
+
+      toolbar.appendChild(langLabel);
       toolbar.appendChild(actions);
 
       block.parentNode.insertBefore(shell, block);

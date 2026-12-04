@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, CheckCircle2 } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { CodeComparison } from '@/components/ui/code-comparison';
 import { slugToRoute } from '@/lib/slug';
 import { cn } from '@/lib/utils';
@@ -8,10 +8,8 @@ import { cn } from '@/lib/utils';
 interface ComparisonCase {
   id: string;
   tabLabel: string;
-  eraBadge: string;
+  standardNote: string;
   filename: string;
-  summary: string;
-  benefit: string;
   beforeCode: string;
   afterCode: string;
   docLinks: { label: string; slug: string }[];
@@ -20,11 +18,9 @@ interface ComparisonCase {
 const COMPARISON_CASES: ComparisonCase[] = [
   {
     id: 'ranges',
-    tabLabel: '循环 vs std::ranges',
-    eraBadge: 'C++20 / C++23',
+    tabLabel: 'Ranges',
+    standardNote: 'C++20 / C++23 · <ranges>',
     filename: 'pipeline.cpp',
-    summary: '以惰性管道视图替代手写迭代器循环与临时容器拷贝。',
-    benefit: '零中间堆分配 · 声明式组合',
     beforeCode: `#include <algorithm>
 #include <vector>
 
@@ -50,18 +46,16 @@ auto top_even_sq(const std::vector<int>& v) {
     | std::ranges::to<std::vector>(); // [!code ++]
 }`,
     docLinks: [
-      { label: '范围库 (Ranges)', slug: 'cpp/ranges' },
-      { label: '算法库 (Algorithms)', slug: 'cpp/algorithm' },
+      { label: 'std::ranges', slug: 'cpp/ranges' },
       { label: 'std::views::filter', slug: 'cpp/ranges/filter_view' },
+      { label: 'std::ranges::to', slug: 'cpp/ranges/to' },
     ],
   },
   {
     id: 'concepts',
-    tabLabel: 'SFINAE vs Concepts',
-    eraBadge: 'C++20',
+    tabLabel: 'Concepts',
+    standardNote: 'C++20 · <concepts>',
     filename: 'constraints.cpp',
-    summary: '用可读的编译期概念契约取代晦涩的 enable_if 模板替换失败。',
-    benefit: '清晰诊断信息 · 约束偏序重载',
     beforeCode: `#include <type_traits>
 
 template <
@@ -84,23 +78,20 @@ constexpr T clamp_zero(T x) noexcept { // [!code ++]
   return x < T{0} ? T{0} : x;
 }`,
     docLinks: [
-      { label: '约束与概念 (Constraints)', slug: 'cpp/language/constraints' },
-      { label: '标准概念库 (<concepts>)', slug: 'cpp/concepts' },
+      { label: '约束与概念', slug: 'cpp/language/constraints' },
+      { label: '<concepts>', slug: 'cpp/concepts' },
     ],
   },
   {
     id: 'print',
-    tabLabel: 'printf vs std::print',
-    eraBadge: 'C++23',
+    tabLabel: 'std::print',
+    standardNote: 'C++23 · <print>',
     filename: 'format_io.cpp',
-    summary: '兼具 printf 的紧凑语法与编译期类型安全检查，原生支持 Unicode 输出。',
-    benefit: '编译期格式校验 · 零流状态开销',
     beforeCode: `#include <cstdio>
 #include <string>
 
 void report(const std::string& name,
             std::size_t count, double ms) {
-  // 格式说明符与实参类型失配属未定义行为 // [!code --]
   std::printf("%-10s: %.2f ms (n=%zu)\\n", // [!code --]
               name.c_str(), ms, count); // [!code --]
 }`,
@@ -109,23 +100,22 @@ void report(const std::string& name,
 
 void report(std::string_view name,
             std::size_t count, double ms) {
-  // 编译期校验占位符类型，直接缓冲写入 // [!code ++]
   std::println("{:<10}: {:.2f} ms (n={})", // [!code ++]
                name, ms, count); // [!code ++]
 }`,
     docLinks: [
-      { label: 'std::print / println', slug: 'cpp/io/print' },
-      { label: '格式化库 (<format>)', slug: 'cpp/utility/format' },
+      { label: 'std::print', slug: 'cpp/io/print' },
+      { label: 'std::format', slug: 'cpp/utility/format' },
     ],
   },
   {
     id: 'expected',
-    tabLabel: '错误码 vs std::expected',
-    eraBadge: 'C++23',
+    tabLabel: 'std::expected',
+    standardNote: 'C++23 · <expected>',
     filename: 'error_flow.cpp',
-    summary: '告别裸指针输出参数与层层错误码判断，通过单子操作链式组合结果与错误。',
-    benefit: '值语义错误处理 · 零异常开销',
-    beforeCode: `enum class Err { Empty, BadPort };
+    beforeCode: `#include <string_view>
+
+enum class Err { Empty, BadPort };
 
 Err parse_port(std::string_view s, int* out) { // [!code --]
   if (s.empty()) return Err::Empty; // [!code --]
@@ -134,20 +124,23 @@ Err parse_port(std::string_view s, int* out) { // [!code --]
   *out = v; // [!code --]
   return Err{};
 }`,
-    afterCode: `#include <expected>
+    afterCode: `#include <cstdint>
+#include <expected>
+#include <string_view>
+
 enum class Err { Empty, BadPort };
 
-std::expected<uint16_t, Err> // [!code ++]
+std::expected<std::uint16_t, Err> // [!code ++]
 parse_port(std::string_view s) {
   if (s.empty()) return std::unexpected{Err::Empty}; // [!code ++]
   int v = decode(s);
   if (v <= 0 || v > 65535)
     return std::unexpected{Err::BadPort}; // [!code ++]
-  return static_cast<uint16_t>(v); // [!code ++]
+  return static_cast<std::uint16_t>(v); // [!code ++]
 }`,
     docLinks: [
-      { label: 'std::expected (<expected>)', slug: 'cpp/utility/expected' },
-      { label: 'std::optional (<optional>)', slug: 'cpp/utility/optional' },
+      { label: 'std::expected', slug: 'cpp/utility/expected' },
+      { label: 'std::optional', slug: 'cpp/utility/optional' },
     ],
   },
 ];
@@ -158,13 +151,17 @@ export function ModernCppCompare() {
     COMPARISON_CASES.find((item) => item.id === activeId) ?? COMPARISON_CASES[0];
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
-      {/* Top tab strip */}
-      <div className="flex flex-col gap-3 border-b border-border bg-muted/35 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+    <div>
+      {/* Quiet 1-row header */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-[17px] font-semibold tracking-tight text-foreground">
+          现代 C++ 写法对照
+        </h2>
+
         <div
           role="tablist"
-          aria-label="现代 C++ 语法演进对比主题"
-          className="flex flex-wrap items-center gap-1.5"
+          aria-label="现代 C++ 写法对照主题"
+          className="inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-border/80 bg-muted/45 p-0.5"
         >
           {COMPARISON_CASES.map((item) => {
             const active = item.id === current.id;
@@ -176,10 +173,10 @@ export function ModernCppCompare() {
                 aria-selected={active}
                 onClick={() => setActiveId(item.id)}
                 className={cn(
-                  'cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition-all',
+                  'cursor-pointer rounded-md px-2.5 py-1 font-mono text-xs transition-colors',
                   active
-                    ? 'bg-primary text-primary-foreground shadow-2xs'
-                    : 'bg-background/80 text-muted-foreground ring-1 ring-border hover:bg-secondary hover:text-foreground',
+                    ? 'bg-background font-medium text-foreground shadow-2xs'
+                    : 'text-muted-foreground hover:text-foreground',
                 )}
               >
                 {item.tabLabel}
@@ -187,24 +184,10 @@ export function ModernCppCompare() {
             );
           })}
         </div>
-
-        <div className="flex items-center gap-2 text-xs">
-          <span className="inline-flex items-center gap-1 rounded-md border border-primary/25 bg-primary/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-primary">
-            {current.eraBadge}
-          </span>
-          <span className="hidden items-center gap-1 text-muted-foreground md:inline-flex">
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-            {current.benefit}
-          </span>
-        </div>
       </div>
 
-      {/* Comparison viewport */}
-      <div className="p-4 sm:p-6">
-        <p className="mb-4 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-          {current.summary}
-        </p>
-
+      {/* Direct Magic UI CodeComparison (no outer card wrapper) */}
+      <div className="[&>div]:max-w-none">
         <CodeComparison
           key={current.id}
           beforeCode={current.beforeCode}
@@ -216,20 +199,18 @@ export function ModernCppCompare() {
         />
       </div>
 
-      {/* Footer doc links */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-muted/25 px-4 py-3 sm:px-6">
-        <span className="text-[11px] font-medium text-muted-foreground">
-          相关 ISO 中文规范词条：
-        </span>
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Minimal 1-line footer strip with direct doc links */}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span className="font-mono text-[11.5px]">{current.standardNote}</span>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           {current.docLinks.map((doc) => (
             <Link
               key={doc.slug}
               to={slugToRoute(doc.slug)}
-              className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary"
+              className="inline-flex items-center gap-1 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground"
             >
               <span>{doc.label}</span>
-              <ArrowUpRight className="h-3 w-3 text-muted-foreground" />
+              <ArrowUpRight className="h-3 w-3 opacity-65" />
             </Link>
           ))}
         </div>

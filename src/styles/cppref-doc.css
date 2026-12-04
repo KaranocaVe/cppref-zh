@@ -7,54 +7,68 @@
 /* Dark mode overrides for Mebius Design Charts ([data-charts]) */
 .dark [data-charts],
 .dark :where(:root) {
-  --surface-white: #11141b;
-  --surface-base: #191e29;
-  --surface-disable: #161b26;
-  --surface-soft: #1f2533;
-  --surface-subdued: #2a3142;
-  --surface-loud: #eceef4;
-  --surface-muted: #232a38;
-  --surface-popup: #0b0e14;
-  --fg-loud: #f1f4fa;
-  --fg-normal: #a9b2c3;
-  --fg-soft: #7b8498;
-  --fg-disable: #3a4254;
+  --surface-white: #111114;
+  --surface-base: #18181d;
+  --surface-disable: #151519;
+  --surface-soft: #1f1f25;
+  --surface-subdued: #2a2a33;
+  --surface-loud: #f4f4f5;
+  --surface-muted: #222229;
+  --surface-popup: #09090b;
+  --fg-loud: #f4f4f5;
+  --fg-normal: #a1a1aa;
+  --fg-soft: #71717a;
+  --fg-disable: #3f3f46;
   --fg-white: #ffffff;
-  --border-soft: #222836;
-  --border-sub: #2e3648;
-  --border-white: #11141b;
-  --border-loud: #e2e8f0;
-  --border-normal: #374151;
-  --icon-loud: #f1f4fa;
-  --icon-normal: #a9b2c3;
-  --icon-soft: #64748b;
-  --icon-disable: #334155;
-  --primary-blue-50: #112240;
-  --primary-green-50: #0d2b1c;
-  --primary-orange-50: #2f1a0d;
-  --primary-purple-50: #231438;
-  --primary-yellow-50: #2c230c;
-  --error-50: #331418;
+  --border-soft: #23232a;
+  --border-sub: #2e2e37;
+  --border-white: #111114;
+  --border-loud: #e4e4e7;
+  --border-normal: #3f3f46;
+  --icon-loud: #f4f4f5;
+  --icon-normal: #a1a1aa;
+  --icon-soft: #71717a;
+  --icon-disable: #3f3f46;
+  --primary-blue-50: #10203a;
+  --primary-green-50: #0d281a;
+  --primary-orange-50: #2c190c;
+  --primary-purple-50: #221336;
+  --primary-yellow-50: #2a210c;
+  --error-50: #311216;
+}
+
+/* Mebius authentic recessed gallery tray framing */
+.mebius-tray {
+  border-radius: 1.75rem;
+  background: #f5f5f7;
+  padding: 0.875rem;
+  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+}
+
+.dark .mebius-tray {
+  background: #0e0e11;
+  border-color: color-mix(in srgb, var(--border) 85%, transparent);
+}
+
+[data-charts] {
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.04), 0 8px 24px -12px rgb(0 0 0 / 0.06);
 }
 
 .dark [data-charts] {
   border: 1px solid var(--border);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.28);
 }
 
-[data-charts] {
-  border: 1px solid var(--border);
-  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
-}
-
-/* CanvasUI ParticleSelect seamless token binding */
+/* CanvasUI ParticleSelect seamless monochrome token binding */
 .cui-ps {
-  --ps-bg: var(--popover);
-  --ps-fg: var(--popover-foreground);
+  --ps-bg: var(--background);
+  --ps-fg: var(--foreground);
   --ps-muted: var(--muted-foreground);
   --ps-border: var(--border);
   --ps-ring: var(--ring);
-  --ps-radius: 0.625rem;
-  --ps-height: 2.125rem;
+  --ps-radius: 0.5rem;
+  --ps-height: 2rem;
   --ps-font: var(--font-sans);
 }
 

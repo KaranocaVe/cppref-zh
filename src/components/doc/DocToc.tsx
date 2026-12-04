@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUp, ListTree } from 'lucide-react';
 import { ProgressiveBlur } from '@/components/ui/progressive-blur';
 import { cn } from '@/lib/utils';
 import type { DocHeading } from '@/types/content';
@@ -40,7 +39,15 @@ export function DocToc({ slug, headings, activeHash }: DocTocProps) {
 
   // IntersectionObserver scroll-spy for active heading tracking
   useEffect(() => {
-    if (headings.length === 0) return;
+    const onWindowScrollForTop = () => {
+      setShowBackTop(window.scrollY > 360);
+    };
+
+    if (headings.length === 0) {
+      onWindowScrollForTop();
+      window.addEventListener('scroll', onWindowScrollForTop, { passive: true });
+      return () => window.removeEventListener('scroll', onWindowScrollForTop);
+    }
 
     const elements: HTMLElement[] = [];
     const seen = new Set<string>();
@@ -51,7 +58,11 @@ export function DocToc({ slug, headings, activeHash }: DocTocProps) {
       if (el) elements.push(el);
     }
 
-    if (elements.length === 0) return;
+    if (elements.length === 0) {
+      onWindowScrollForTop();
+      window.addEventListener('scroll', onWindowScrollForTop, { passive: true });
+      return () => window.removeEventListener('scroll', onWindowScrollForTop);
+    }
 
     const visibleIds = new Set<string>();
 
@@ -97,7 +108,7 @@ export function DocToc({ slug, headings, activeHash }: DocTocProps) {
         pickActive();
       },
       {
-        rootMargin: '-76px 0px -68% 0px',
+        rootMargin: '-72px 0px -68% 0px',
         threshold: [0, 1],
       },
     );
@@ -165,32 +176,20 @@ export function DocToc({ slug, headings, activeHash }: DocTocProps) {
 
   return (
     <aside
-      className="sticky top-[4.5rem] hidden shrink-0 self-start xl:block xl:w-56"
+      className="sticky top-[68px] hidden shrink-0 self-start xl:block xl:w-52"
       aria-label="本页目录"
     >
-      <div className="flex max-h-[calc(100vh-5.5rem)] flex-col">
-        <div className="mb-2.5 flex items-center justify-between px-1">
-          <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-foreground">
-            <ListTree className="h-3.5 w-3.5 text-primary" />
-            <span>本页目录</span>
-          </div>
-          {headings.length > 0 && (
-            <span className="rounded-full bg-secondary px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-              {headings.length}
-            </span>
-          )}
-        </div>
+      <div className="flex max-h-[calc(100vh-5.25rem)] flex-col">
+        <div className="mb-3 text-xs font-medium text-muted-foreground">本页目录</div>
 
         {headings.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border/80 bg-card/50 px-3 py-4 text-xs text-muted-foreground">
-            本页为索引总览页，无细分小节目录。
-          </div>
+          <p className="text-xs leading-relaxed text-muted-foreground/70">本页无细分小节</p>
         ) : (
           <div className="relative min-h-0 flex-1 overflow-hidden">
             {showTopBlur && (
               <ProgressiveBlur
                 position="top"
-                height="24px"
+                height="20px"
                 blurLevels={[0.5, 1, 2, 4, 6, 8]}
               />
             )}
@@ -200,7 +199,7 @@ export function DocToc({ slug, headings, activeHash }: DocTocProps) {
               onScroll={(e) => setShowTopBlur(e.currentTarget.scrollTop > 8)}
               className="max-h-[calc(100vh-11rem)] overflow-y-auto pr-2 pb-10 [scrollbar-width:thin]"
             >
-              <ul className="relative space-y-0.5 border-l border-border/80">
+              <ul className="relative space-y-0.5 border-l border-border/70">
                 {headings.map((h, idx) => {
                   const isActive = activeId === h.id;
                   const depth = Math.max(0, h.level - minLevel);
@@ -212,13 +211,13 @@ export function DocToc({ slug, headings, activeHash }: DocTocProps) {
                         onClick={() => handleJump(h.id)}
                         title={h.text}
                         className={cn(
-                          'relative -ml-px block w-full cursor-pointer border-l-2 py-1.5 pr-2 text-left text-xs leading-snug transition-colors',
+                          'relative -ml-px block w-full cursor-pointer border-l-2 py-1 pr-2 text-left text-xs leading-snug transition-colors',
                           depth === 0 && 'pl-3',
                           depth === 1 && 'pl-5',
                           depth >= 2 && 'pl-7 text-[11px]',
                           isActive
-                            ? 'border-primary font-semibold text-primary'
-                            : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground',
+                            ? 'border-foreground font-medium text-foreground'
+                            : 'border-transparent text-muted-foreground hover:text-foreground',
                         )}
                       >
                         <span className="line-clamp-2">{h.text}</span>
@@ -231,21 +230,20 @@ export function DocToc({ slug, headings, activeHash }: DocTocProps) {
 
             <ProgressiveBlur
               position="bottom"
-              height="40px"
+              height="36px"
               blurLevels={[0.5, 1, 2, 4, 8, 12]}
             />
           </div>
         )}
 
         {showBackTop && (
-          <div className="mt-2 border-t border-border/70 pt-2.5">
+          <div className="mt-3 border-t border-border/60 pt-2.5">
             <button
               type="button"
               onClick={handleScrollTop}
-              className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border/80 bg-card/80 px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+              className="cursor-pointer text-xs text-muted-foreground transition-colors hover:text-foreground"
             >
-              <ArrowUp className="h-3.5 w-3.5" />
-              <span>回到顶部</span>
+              ↑ 返回顶部
             </button>
           </div>
         )}

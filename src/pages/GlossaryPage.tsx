@@ -1,23 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  BookMarked,
-  BookText,
-  Check,
-  Copy,
-  Info,
-  Lightbulb,
-  Search,
-  Sparkles,
-  X,
-} from 'lucide-react';
+import { Check, Copy, Search, X } from 'lucide-react';
 import { useApp } from '@/context/app-context';
 import { cn } from '@/lib/utils';
 import type { GlossaryTerm } from '@/types/content';
-import { MagicCard } from '@/components/ui/magic-card';
-import { BlurFade } from '@/components/ui/blur-fade';
-import { NumberTicker } from '@/components/ui/number-ticker';
-import { DotPattern } from '@/components/ui/dot-pattern';
-import { Highlighter } from '@/components/ui/highlighter';
 
 type TagFilter =
   | 'all'
@@ -44,7 +29,7 @@ const TAG_FILTERS: { id: TagFilter; label: string }[] = [
   { id: '执行', label: '执行' },
   { id: '语法', label: '语法' },
   { id: '标准库', label: '标准库' },
-  { id: 'usage', label: '有使用建议' },
+  { id: 'usage', label: '建议' },
 ];
 
 function hasUsageAdvice(term: GlossaryTerm): boolean {
@@ -63,7 +48,6 @@ function parseSenses(explanation: string): ParsedSense[] {
   }
 
   const senses: ParsedSense[] = [];
-  // Any leading text before the first 【tag】
   const firstIdx = matches[0].index ?? 0;
   if (firstIdx > 0) {
     const leading = trimmed.slice(0, firstIdx).trim();
@@ -87,20 +71,20 @@ function parseSenses(explanation: string): ParsedSense[] {
 function tagBadgeStyle(tag: string): string {
   switch (tag) {
     case '类型':
-      return 'border-blue-500/25 bg-blue-500/10 text-blue-700 dark:text-blue-300';
+      return 'border-blue-500/25 bg-blue-500/8 text-blue-700 dark:text-blue-300';
     case '语义':
-      return 'border-purple-500/25 bg-purple-500/10 text-purple-700 dark:text-purple-300';
+      return 'border-purple-500/25 bg-purple-500/8 text-purple-700 dark:text-purple-300';
     case '文法':
     case '语法':
-      return 'border-indigo-500/25 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300';
+      return 'border-indigo-500/25 bg-indigo-500/8 text-indigo-700 dark:text-indigo-300';
     case '执行':
     case '内存模型':
     case '内存':
-      return 'border-amber-500/30 bg-amber-500/12 text-amber-700 dark:text-amber-300';
+      return 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300';
     case '标准库':
-      return 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+      return 'border-emerald-500/25 bg-emerald-500/8 text-emerald-700 dark:text-emerald-300';
     default:
-      return 'border-border bg-secondary text-muted-foreground';
+      return 'border-border/80 bg-secondary/60 text-muted-foreground';
   }
 }
 
@@ -111,12 +95,17 @@ function getInitialLetter(en: string): string {
 
 function GlossarySkeleton() {
   return (
-    <div className="mx-auto max-w-[1440px] space-y-6 px-4 py-8 sm:px-6">
-      <div className="h-52 animate-pulse rounded-3xl border border-border bg-card/70" />
-      <div className="h-12 animate-pulse rounded-2xl border border-border bg-card/70" />
-      <div className="grid gap-4 md:grid-cols-2">
-        {Array.from({ length: 8 }).map((_, i) => (
-          <div key={i} className="h-36 animate-pulse rounded-2xl border border-border bg-card/70" />
+    <div className="mx-auto max-w-[1380px] border-x border-dashed border-border/65 bg-background px-5 py-8 sm:px-8">
+      <div className="mb-5 border-b border-border/75 pb-5">
+        <div className="h-8 w-52 animate-pulse rounded-md bg-muted" />
+        <div className="mt-4 h-9 w-full animate-pulse rounded-lg bg-muted/60" />
+      </div>
+      <div className="grid grid-cols-1 gap-x-10 md:grid-cols-2">
+        {Array.from({ length: 10 }).map((_, i) => (
+          <div key={i} className="border-b border-border/60 py-4">
+            <div className="h-5 w-48 animate-pulse rounded bg-muted" />
+            <div className="mt-2.5 h-4 w-full animate-pulse rounded bg-muted/60" />
+          </div>
         ))}
       </div>
     </div>
@@ -124,7 +113,7 @@ function GlossarySkeleton() {
 }
 
 export function GlossaryPage() {
-  const { isDark, glossary, ensureGlossary } = useApp();
+  const { glossary, ensureGlossary } = useApp();
 
   const [query, setQuery] = useState('');
   const [tagFilter, setTagFilter] = useState<TagFilter>('all');
@@ -137,8 +126,6 @@ export function GlossaryPage() {
 
   const stats = useMemo(() => {
     const list = glossary ?? [];
-    const explained = list.filter((t) => t.explanation.trim().length > 0).length;
-    const withAdvice = list.filter(hasUsageAdvice).length;
     const tagCounts: Record<TagFilter, number> = {
       all: list.length,
       类型: list.filter((t) => t.explanation.includes('【类型】')).length,
@@ -147,12 +134,11 @@ export function GlossaryPage() {
       执行: list.filter((t) => t.explanation.includes('【执行】')).length,
       语法: list.filter((t) => t.explanation.includes('【语法】')).length,
       标准库: list.filter((t) => t.explanation.includes('【标准库】')).length,
-      usage: withAdvice,
+      usage: list.filter(hasUsageAdvice).length,
     };
-    return { total: list.length, explained, withAdvice, tagCounts };
+    return { total: list.length, tagCounts };
   }, [glossary]);
 
-  // Filtered list before letter jump/filter
   const filteredTerms = useMemo(() => {
     const list = glossary ?? [];
     const q = query.trim().toLowerCase();
@@ -165,7 +151,8 @@ export function GlossaryPage() {
       }
 
       if (q) {
-        const hay = `${term.en} ${term.zh} ${term.explanation} ${term.usage ?? ''} ${term.reference ?? ''}`.toLowerCase();
+        const hay =
+          `${term.en} ${term.zh} ${term.explanation} ${term.usage ?? ''} ${term.reference ?? ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
 
@@ -173,7 +160,6 @@ export function GlossaryPage() {
     });
   }, [glossary, tagFilter, query]);
 
-  // Available letters in current filtered set
   const letterCounts = useMemo(() => {
     const map: Record<string, number> = {};
     for (const t of filteredTerms) {
@@ -183,7 +169,6 @@ export function GlossaryPage() {
     return map;
   }, [filteredTerms]);
 
-  // Group filtered terms alphabetically (and optionally narrow to pinned letter)
   const groupedSections = useMemo(() => {
     const scoped = activeLetter
       ? filteredTerms.filter((t) => getInitialLetter(t.en) === activeLetter)
@@ -206,7 +191,6 @@ export function GlossaryPage() {
       setActiveLetter(null);
       return;
     }
-    // If already showing all, scroll directly to the section smoothly; or toggle filter
     const el = document.getElementById(`glossary-letter-${letter}`);
     if (!activeLetter && el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -224,7 +208,7 @@ export function GlossaryPage() {
         setCopiedKey((prev) => (prev === term.en ? null : prev));
       }, 1500);
     } catch {
-      // Ignore clipboard permission errors
+      // Clipboard may be unavailable in restricted contexts
     }
   };
 
@@ -233,143 +217,87 @@ export function GlossaryPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-6 px-4 py-8 sm:px-6">
-      {/* Editorial Hero Banner */}
-      <BlurFade delay={0.04} inView={false}>
-        <section className="relative overflow-hidden rounded-3xl border border-border bg-card p-6 shadow-xs sm:p-8">
-          <DotPattern
-            width={24}
-            height={24}
-            cr={1}
-            className="[mask-image:radial-gradient(560px_circle_at_90%_15%,white,transparent)] text-primary/25 dark:text-primary/18"
-          />
+    <div className="mx-auto max-w-[1380px] border-x border-dashed border-border/65 bg-background px-5 py-8 sm:px-8">
+      {/* Minimal Editorial Header + Toolbar */}
+      <header className="border-b border-border/75 pb-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-[28px]">
+            中英双语术语词典
+          </h1>
+          <span className="font-mono text-xs text-muted-foreground">
+            {stats.total} 条 · zh.cppreference.com
+          </span>
+        </div>
 
-          <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-            <div className="max-w-2xl">
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
-                <BookText className="h-3.5 w-3.5" />
-                <span>zh.cppreference.com 官方译名规范</span>
-              </div>
-              <h1 className="mt-4 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-                C++ 标准
-                <span className="mx-1.5">
-                  <Highlighter
-                    action="underline"
-                    color={isDark ? '#a78bfa' : '#097df6'}
-                    strokeWidth={2.2}
-                    padding={2}
-                  >
-                    中英双语术语词典
-                  </Highlighter>
-                </span>
-              </h1>
-              <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
-                收录中文 cppreference 社区维护的全部 {stats.total} 条 ISO C++
-                标准核心术语对照、文法/语义释义与工程译名约定。支持英文原词、中文标准译名与释义正文毫秒级全文检索。
-              </p>
-            </div>
-
-            <div className="flex items-center gap-4 self-start rounded-2xl border border-border bg-background/85 px-5 py-3.5 backdrop-blur-sm lg:self-auto">
-              <div>
-                <div className="text-[11px] text-muted-foreground">双语词条</div>
-                <div className="font-mono text-xl font-bold text-foreground">
-                  <NumberTicker value={stats.total} />
-                </div>
-              </div>
-              <div className="h-8 w-px bg-border" />
-              <div>
-                <div className="text-[11px] text-muted-foreground">含详细释义</div>
-                <div className="font-mono text-xl font-bold text-primary">
-                  <NumberTicker value={stats.explained} delay={0.08} />
-                </div>
-              </div>
-              <div className="h-8 w-px bg-border" />
-              <div>
-                <div className="text-[11px] text-muted-foreground">语义分类</div>
-                <div className="font-mono text-xl font-bold text-purple-600 dark:text-purple-400">
-                  <NumberTicker value={15} delay={0.14} />
-                </div>
-              </div>
-            </div>
+        <div className="mt-4 flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+          {/* Search input */}
+          <div className="relative w-full lg:max-w-sm">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setActiveLetter(null);
+              }}
+              placeholder="搜索英文术语、中文译名或释义（如 declarator、右值）…"
+              className="h-8.5 w-full rounded-lg border border-border/80 bg-background pr-8 pl-8.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-foreground/40 focus:outline-none"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                aria-label="清空搜索"
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
 
-          {/* Search Input + Quick Tag Filters */}
-          <div className="relative mt-6 flex flex-col gap-3 border-t border-border pt-5 lg:flex-row lg:items-center lg:justify-between">
-            <div className="relative w-full lg:max-w-md">
-              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <input
-                type="text"
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setActiveLetter(null);
-                }}
-                placeholder="输入英文术语、中文译名或释义关键词（如 declarator、右值、访问）…"
-                className="h-10 w-full rounded-xl border border-input bg-background pr-9 pl-10 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none sm:text-sm"
-              />
-              {query && (
+          {/* Quiet Semantic Filter Pills */}
+          <div className="flex flex-wrap items-center gap-1">
+            {TAG_FILTERS.map((f) => {
+              const active = tagFilter === f.id;
+              const count = stats.tagCounts[f.id];
+              return (
                 <button
+                  key={f.id}
                   type="button"
-                  onClick={() => setQuery('')}
-                  aria-label="清空搜索"
-                  className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
+                  onClick={() => {
+                    setTagFilter(f.id);
+                    setActiveLetter(null);
+                  }}
+                  className={cn(
+                    'inline-flex cursor-pointer items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors',
+                    active
+                      ? 'border-foreground bg-foreground text-background'
+                      : 'border-border/75 bg-background text-muted-foreground hover:border-foreground/30 hover:text-foreground',
+                  )}
                 >
-                  <X className="h-4 w-4" />
+                  <span>{f.label}</span>
+                  <span className="font-mono text-[10px] opacity-70">{count}</span>
                 </button>
-              )}
-            </div>
-
-            {/* Quick Tag Filter Pills */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              {TAG_FILTERS.map((f) => {
-                const active = tagFilter === f.id;
-                const count = stats.tagCounts[f.id];
-                return (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => {
-                      setTagFilter(f.id);
-                      setActiveLetter(null);
-                    }}
-                    className={cn(
-                      'inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
-                      active
-                        ? 'border-primary bg-primary text-primary-foreground shadow-2xs'
-                        : 'border-border bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground',
-                    )}
-                  >
-                    <span>{f.label}</span>
-                    <span
-                      className={cn(
-                        'font-mono text-[10px]',
-                        active ? 'text-primary-foreground/80' : 'text-muted-foreground/80',
-                      )}
-                    >
-                      {count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+              );
+            })}
           </div>
-        </section>
-      </BlurFade>
+        </div>
+      </header>
 
-      {/* Sticky A–Z Letter Jump & Filter Bar */}
+      {/* Clean Sticky A–Z Alphabet Index Strip */}
       <nav
         aria-label="术语字母索引"
-        className="sticky top-[60px] z-30 rounded-2xl border border-border/90 bg-background/88 px-3 py-2.5 shadow-2xs backdrop-blur-xl"
+        className="sticky top-13 z-20 -mx-5 border-b border-border/60 bg-background/90 px-5 py-2 backdrop-blur-md sm:-mx-8 sm:px-8"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="flex flex-wrap items-center gap-0.5">
             <button
               type="button"
               onClick={() => setActiveLetter(null)}
               className={cn(
-                'h-7 cursor-pointer rounded-lg px-2.5 text-xs font-semibold transition-colors',
+                'h-6.5 cursor-pointer rounded px-2 text-xs font-medium transition-colors',
                 activeLetter === null
-                  ? 'bg-primary text-primary-foreground'
+                  ? 'bg-foreground text-background'
                   : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
               )}
             >
@@ -384,16 +312,18 @@ export function GlossaryPage() {
                   key={letter}
                   type="button"
                   disabled={disabled}
-                  title={disabled ? `${letter}（无匹配词条）` : `${letter}（${count} 条）`}
+                  title={disabled ? `${letter}（无词条）` : `${letter}（${count} 条）`}
                   onClick={() => handleLetterClick(letter)}
                   onDoubleClick={() => {
                     if (!disabled) setActiveLetter((prev) => (prev === letter ? null : letter));
                   }}
                   className={cn(
-                    'flex h-7 w-7 items-center justify-center rounded-lg font-mono text-xs font-semibold transition-colors',
-                    disabled && 'cursor-not-allowed text-muted-foreground/30',
-                    !disabled && !isPinned && 'cursor-pointer text-foreground hover:bg-secondary hover:text-primary',
-                    isPinned && 'cursor-pointer bg-primary text-primary-foreground',
+                    'flex h-6.5 w-6.5 items-center justify-center rounded font-mono text-xs font-medium transition-colors',
+                    disabled && 'cursor-not-allowed text-muted-foreground/25',
+                    !disabled &&
+                      !isPinned &&
+                      'cursor-pointer text-muted-foreground hover:bg-secondary hover:text-foreground',
+                    isPinned && 'cursor-pointer bg-foreground text-background',
                   )}
                 >
                   {letter}
@@ -402,17 +332,15 @@ export function GlossaryPage() {
             })}
           </div>
 
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span>
-              匹配 <strong className="font-mono text-foreground">{filteredTerms.length}</strong> 条
-            </span>
+          <div className="flex items-center gap-2 font-mono text-[11px] text-muted-foreground">
+            <span>{filteredTerms.length} 条</span>
             {activeLetter && (
               <button
                 type="button"
                 onClick={() => setActiveLetter(null)}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary"
+                className="inline-flex cursor-pointer items-center gap-1 rounded border border-border/80 bg-secondary/50 px-1.5 py-0.5 text-[11px] text-foreground"
               >
-                仅看 {activeLetter}
+                仅 {activeLetter}
                 <X className="h-3 w-3" />
               </button>
             )}
@@ -420,14 +348,10 @@ export function GlossaryPage() {
         </div>
       </nav>
 
-      {/* Editorial 2-Column Dictionary Cards Grouped by Letter */}
+      {/* 2-Column Editorial Dictionary Layout */}
       {groupedSections.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-border bg-card/60 px-6 py-20 text-center">
-          <Sparkles className="h-8 w-8 text-muted-foreground/60" />
-          <p className="mt-3 text-sm font-semibold text-foreground">未找到匹配的术语条目</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            尝试切换其他语义分类标签，或清除搜索词。
-          </p>
+        <div className="mt-8 flex flex-col items-center justify-center rounded-xl border border-dashed border-border/80 px-6 py-16 text-center">
+          <p className="text-sm font-medium text-foreground">未找到匹配的术语条目</p>
           <button
             type="button"
             onClick={() => {
@@ -435,142 +359,112 @@ export function GlossaryPage() {
               setTagFilter('all');
               setActiveLetter(null);
             }}
-            className="mt-4 cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-medium text-primary-foreground"
+            className="mt-3 cursor-pointer rounded-md border border-border/80 bg-background px-3 py-1.5 text-xs font-medium text-foreground hover:bg-secondary"
           >
-            重置筛选条件
+            重置筛选
           </button>
         </div>
       ) : (
-        <div className="space-y-8">
+        <div className="space-y-9 pt-6">
           {groupedSections.map(([letter, terms]) => (
-            <section
-              key={letter}
-              id={`glossary-letter-${letter}`}
-              className="scroll-mt-32 space-y-3.5"
-            >
-              {/* Letter Section Divider */}
-              <div className="flex items-center gap-3">
+            <section key={letter} id={`glossary-letter-${letter}`} className="scroll-mt-28">
+              {/* Quiet Letter Section Heading */}
+              <div className="mb-1 flex items-center gap-3 border-b border-border/80 pb-2">
                 <button
                   type="button"
                   onClick={() => setActiveLetter((prev) => (prev === letter ? null : letter))}
-                  className={cn(
-                    'flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border font-mono text-base font-bold transition-colors',
-                    activeLetter === letter
-                      ? 'border-primary bg-primary text-primary-foreground'
-                      : 'border-border bg-card text-primary hover:border-primary/40',
-                  )}
-                  title={activeLetter === letter ? '显示全部字母' : `仅筛选 ${letter} 开头词条`}
+                  title={activeLetter === letter ? '显示全部字母' : `仅看 ${letter} 开头词条`}
+                  className="cursor-pointer font-mono text-sm font-semibold text-foreground transition-opacity hover:opacity-70"
                 >
                   {letter}
                 </button>
-                <div className="h-px flex-1 bg-border" />
-                <span className="font-mono text-xs text-muted-foreground">{terms.length} 词条</span>
+                <span className="font-mono text-[11px] text-muted-foreground">
+                  {terms.length} 条
+                </span>
               </div>
 
-              {/* 2-Column Editorial Dictionary Cards */}
-              <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+              {/* 2-Column Hairline Dictionary Entries directly on canvas */}
+              <div className="grid grid-cols-1 gap-x-10 md:grid-cols-2">
                 {terms.map((term, idx) => {
                   const senses = parseSenses(term.explanation);
                   const isCopied = copiedKey === term.en;
-                  const adviceFlag = hasUsageAdvice(term);
 
                   return (
-                    <MagicCard
+                    <article
                       key={`${term.en}-${idx}`}
-                      gradientSize={210}
-                      gradientColor={isDark ? '#1e293b70' : '#f1f5f999'}
-                      gradientFrom="#097df6"
-                      gradientTo="#a855f7"
-                      className="rounded-2xl border border-border/85 bg-card transition-shadow hover:shadow-xs"
+                      className="group border-b border-border/60 py-4"
                     >
-                      <article className="flex h-full flex-col justify-between p-4 sm:p-5">
-                        <div>
-                          {/* Header row: English term + Chinese translation badge + copy */}
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="min-w-0">
-                              <h3 className="break-words font-mono text-[15px] font-bold tracking-tight text-foreground">
-                                {term.en}
-                              </h3>
-                              <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                                <span className="inline-flex items-center rounded-lg border border-primary/25 bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
-                                  {term.zh}
-                                </span>
-                                {term.reference && (
-                                  <span className="inline-flex items-center gap-1 rounded-md border border-border bg-secondary px-2 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
-                                    <BookMarked className="h-2.5 w-2.5" />
-                                    {term.reference}
-                                  </span>
-                                )}
-                                {!term.usage && adviceFlag && (
-                                  <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/12 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
-                                    <Lightbulb className="h-2.5 w-2.5" />
-                                    含用法提示
-                                  </span>
-                                )}
-                              </div>
-                            </div>
+                      {/* First line: Monospace English term + Chinese translation + hover copy */}
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0 leading-snug">
+                          <span className="break-words font-mono text-[14px] font-semibold tracking-tight text-foreground">
+                            {term.en}
+                          </span>
+                          <span className="mx-2 text-muted-foreground/50">—</span>
+                          <span className="text-[14px] font-medium text-primary">{term.zh}</span>
+                        </div>
 
-                            <button
-                              type="button"
-                              onClick={() => void copyTerm(term)}
-                              title="复制双语对照"
-                              className={cn(
-                                'flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition-colors',
-                                isCopied
-                                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                                  : 'border-border bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground',
-                              )}
-                            >
-                              {isCopied ? (
-                                <Check className="h-3.5 w-3.5" />
-                              ) : (
-                                <Copy className="h-3.5 w-3.5" />
-                              )}
-                            </button>
-                          </div>
-
-                          {/* Structured Explanation Senses */}
-                          {senses.length > 0 ? (
-                            <div className="mt-3.5 space-y-2 border-t border-border/65 pt-3">
-                              {senses.map((sense, sIdx) => (
-                                <div
-                                  key={sIdx}
-                                  className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground"
-                                >
-                                  {sense.tag && (
-                                    <span
-                                      className={cn(
-                                        'mt-0.5 shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold leading-none',
-                                        tagBadgeStyle(sense.tag),
-                                      )}
-                                    >
-                                      {sense.tag}
-                                    </span>
-                                  )}
-                                  <p className="min-w-0 flex-1 text-foreground/85">{sense.body}</p>
-                                </div>
-                              ))}
-                            </div>
-                          ) : (
-                            <div className="mt-3 flex items-center gap-1.5 border-t border-border/50 pt-2.5 text-[11px] text-muted-foreground">
-                              <Info className="h-3 w-3 shrink-0 opacity-65" />
-                              <span>标准译名直译对照条目</span>
-                            </div>
+                        <button
+                          type="button"
+                          onClick={() => void copyTerm(term)}
+                          title="复制双语对照"
+                          aria-label={`复制 ${term.en}`}
+                          className={cn(
+                            'mt-0.5 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded border transition-all',
+                            isCopied
+                              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 opacity-100 dark:text-emerald-400'
+                              : 'border-border/75 bg-background text-muted-foreground opacity-0 group-hover:opacity-100 hover:border-foreground/30 hover:text-foreground focus-visible:opacity-100',
                           )}
+                        >
+                          {isCopied ? (
+                            <Check className="h-3 w-3" />
+                          ) : (
+                            <Copy className="h-3 w-3" />
+                          )}
+                        </button>
+                      </div>
 
-                          {/* Optional Explicit Usage Recommendation Callout */}
-                          {term.usage && (
-                            <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-500/25 bg-amber-500/8 p-2.5 text-xs text-amber-800 dark:text-amber-200">
-                              <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
-                              <div className="leading-relaxed">
-                                <span className="font-semibold">使用建议：</span>
-                                {term.usage}
-                              </div>
+                      {/* Structured 【文法】/【语义】/【类型】 rows */}
+                      {senses.length > 0 && (
+                        <div className="mt-2 space-y-1.5">
+                          {senses.map((sense, sIdx) => (
+                            <div
+                              key={sIdx}
+                              className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground"
+                            >
+                              {sense.tag && (
+                                <span
+                                  className={cn(
+                                    'mt-0.5 shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-medium leading-none',
+                                    tagBadgeStyle(sense.tag),
+                                  )}
+                                >
+                                  {sense.tag}
+                                </span>
+                              )}
+                              <p className="min-w-0 flex-1 text-foreground/80">{sense.body}</p>
                             </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Optional usage note & ISO section ref */}
+                      {(term.usage || term.reference) && (
+                        <div className="mt-2 space-y-1">
+                          {term.usage && (
+                            <p className="border-l-2 border-amber-500/50 pl-2.5 text-xs leading-relaxed text-muted-foreground">
+                              <span className="font-medium text-foreground">建议：</span>
+                              {term.usage}
+                            </p>
+                          )}
+                          {term.reference && (
+                            <p className="font-mono text-[11px] text-muted-foreground/80">
+                              ISO {term.reference}
+                            </p>
                           )}
                         </div>
-                      </article>
-                    </MagicCard>
+                      )}
+                    </article>
                   );
                 })}
               </div>

@@ -1,17 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import {
-  BarChart3,
-  BookOpen,
-  BookText,
-  FileCode2,
-  Github,
-  Home,
-  Menu,
-  Search,
-  Sparkles,
-  X,
-} from 'lucide-react';
+import { Github, Menu, Search, X } from 'lucide-react';
 import { AnimatedThemeToggler } from '@/components/ui/animated-theme-toggler';
 import { ParticleSelect, type ParticleSelectItem } from '@/components/canvasui/ParticleSelect';
 import { useApp } from '@/context/app-context';
@@ -19,16 +8,15 @@ import type { CppStandardFilter } from '@/types/content';
 import { cn } from '@/lib/utils';
 
 const NAV_ITEMS = [
-  { to: '/', label: '首页', icon: Home, end: true },
-  { to: '/doc/cpp', label: 'C++ 手册', icon: BookOpen, matchPrefix: '/doc/cpp' },
-  { to: '/doc/c', label: 'C 手册', icon: FileCode2, matchPrefix: '/doc/c' },
-  { to: '/headers', label: '标头与容器', icon: Sparkles },
-  { to: '/analytics', label: '标准洞察', icon: BarChart3 },
-  { to: '/glossary', label: '双语术语', icon: BookText },
+  { to: '/doc/cpp', label: 'C++ 手册', matchPrefix: '/doc/cpp' },
+  { to: '/doc/c', label: 'C 手册', matchPrefix: '/doc/c' },
+  { to: '/headers', label: '标头与容器' },
+  { to: '/analytics', label: '编译器支持' },
+  { to: '/glossary', label: '术语' },
 ];
 
 const STANDARD_ITEMS: ParticleSelectItem[] = [
-  { value: 'all', label: '全部标准', color: '#097df6' },
+  { value: 'all', label: '全部标准', color: '#71717a' },
   { value: 'cxx26', label: 'C++26', color: '#a855f7' },
   { value: 'cxx23', label: 'C++23', color: '#10b981' },
   { value: 'cxx20', label: 'C++20', color: '#6366f1' },
@@ -44,29 +32,42 @@ export function SiteHeader() {
   const location = useLocation();
 
   return (
-    <header className="sticky top-0 z-40 h-14 w-full border-b border-border/80 bg-background/80 backdrop-blur-xl supports-[backdrop-filter]:bg-background/70">
-      <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
-        {/* Brand */}
-        <div className="flex items-center gap-6">
+    <header className="sticky top-0 z-40 h-13 w-full border-b border-border/75 bg-background/85 backdrop-blur-md">
+      <div className="mx-auto flex h-full max-w-[1380px] items-center justify-between gap-4 px-4 sm:px-6">
+        {/* Left: Quiet Brand + Plain Text Navigation (CanvasUI / Magic UI style) */}
+        <div className="flex items-center gap-7">
           <Link
             to="/"
-            className="group flex items-center gap-2.5 text-foreground transition-opacity hover:opacity-90"
+            className="flex items-center gap-2 text-foreground transition-opacity hover:opacity-80"
           >
-            <div className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-primary/30 bg-primary/10 font-mono text-xs font-bold text-primary shadow-xs transition-transform group-hover:scale-105">
-              C++
-            </div>
-            <div className="flex flex-col leading-none">
-              <span className="text-sm font-bold tracking-tight">C++Ref 中文</span>
-              <span className="hidden text-[10px] font-medium text-muted-foreground sm:inline">
-                2026.05 ISO 参考手册
-              </span>
-            </div>
+            <svg
+              viewBox="0 0 24 24"
+              className="h-5 w-5 shrink-0 text-foreground"
+              fill="none"
+              aria-hidden="true"
+            >
+              <polygon
+                points="12,2 21,7 21,17 12,22 3,17 3,7"
+                stroke="currentColor"
+                strokeWidth="1.75"
+              />
+              <path
+                d="M12.5 8.2a3.8 3.8 0 1 0 0 7.6M14.2 12h3.6M16 10.2v3.6"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+            </svg>
+            <span className="font-mono text-[13.5px] font-semibold tracking-tight">
+              cppreference
+            </span>
+            <span className="rounded bg-secondary px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+              中文
+            </span>
           </Link>
 
-          {/* Desktop nav */}
-          <nav className="hidden items-center gap-1 lg:flex" aria-label="主导航">
+          <nav className="hidden items-center gap-5 lg:flex" aria-label="主导航">
             {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
               const isCustomActive = item.matchPrefix
                 ? location.pathname === item.matchPrefix ||
                   location.pathname.startsWith(`${item.matchPrefix}/`)
@@ -76,81 +77,83 @@ export function SiteHeader() {
                 <NavLink
                   key={item.to}
                   to={item.to}
-                  end={item.end}
                   className={({ isActive }) => {
                     const active = isCustomActive !== undefined ? isCustomActive : isActive;
                     return cn(
-                      'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors',
+                      'relative py-1 text-[13px] transition-colors',
                       active
-                        ? 'bg-accent text-accent-foreground'
-                        : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
+                        ? 'font-medium text-foreground'
+                        : 'text-muted-foreground hover:text-foreground',
                     );
                   }}
                 >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{item.label}</span>
+                  {({ isActive }) => {
+                    const active = isCustomActive !== undefined ? isCustomActive : isActive;
+                    return (
+                      <>
+                        {item.label}
+                        {active && (
+                          <span className="absolute right-0 -bottom-[15px] left-0 h-[1.5px] bg-foreground" />
+                        )}
+                      </>
+                    );
+                  }}
                 </NavLink>
               );
             })}
           </nav>
         </div>
 
-        {/* Right controls */}
+        {/* Right: Search + Standard ParticleSelect + Theme + GitHub */}
         <div className="flex items-center gap-2">
-          {/* Search trigger */}
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
-            className="group flex h-8.5 items-center gap-2 rounded-lg border border-border bg-card/90 px-2.5 text-xs text-muted-foreground shadow-2xs transition-colors hover:border-primary/40 hover:text-foreground sm:w-56 md:w-64"
+            className="group flex h-8 items-center gap-2 rounded-lg border border-border bg-secondary/50 px-2.5 text-xs text-muted-foreground transition-colors hover:border-foreground/25 hover:text-foreground sm:w-52 md:w-60"
             aria-label="打开全站搜索"
           >
-            <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground group-hover:text-primary" />
-            <span className="hidden truncate sm:inline">搜索符号、头文件、术语…</span>
-            <kbd className="ml-auto hidden rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground sm:inline-block">
+            <Search className="h-3.5 w-3.5 shrink-0 opacity-70 group-hover:opacity-100" />
+            <span className="hidden truncate sm:inline">搜索符号、标头…</span>
+            <kbd className="ml-auto hidden rounded border border-border bg-background px-1.5 py-px font-mono text-[10px] text-muted-foreground sm:inline-block">
               ⌘K
             </kbd>
           </button>
 
-          {/* CanvasUI ParticleSelect: Live C++ Standard Filter */}
-          <div className="hidden w-[114px] md:block" title="按目标 C++ 标准过滤文档接口与版本标记">
+          <div className="hidden w-[108px] md:block" title="按目标 C++ 标准过滤文档接口">
             <ParticleSelect
               items={STANDARD_ITEMS}
               value={standardFilter}
               onChange={(val) => setStandardFilter(val as CppStandardFilter)}
               mode="dither"
               particleSize={2}
-              spread={0.45}
-              speed={1.25}
+              spread={0.35}
+              speed={1.3}
               swatches
               ariaLabel="选择目标 C++ 标准版本"
             />
           </div>
 
-          {/* Magic UI AnimatedThemeToggler (View Transitions API) */}
           <AnimatedThemeToggler
             variant="circle"
-            duration={420}
-            className="flex h-8.5 w-8.5 cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-foreground transition-colors hover:border-primary/40 hover:bg-secondary [&_svg]:h-4 [&_svg]:w-4"
+            duration={400}
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground [&_svg]:h-4 [&_svg]:w-4"
             aria-label="切换浅色/深色主题"
           />
 
-          {/* GitHub */}
           <a
             href="https://github.com/KaranocaVe/cppref-zh"
             target="_blank"
             rel="noopener noreferrer"
-            className="hidden h-8.5 w-8.5 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground sm:flex"
+            className="hidden h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:flex"
             aria-label="GitHub 仓库"
-            title="GitHub 公开仓库"
           >
             <Github className="h-4 w-4" />
           </a>
 
-          {/* Mobile menu toggle */}
           <button
             type="button"
             onClick={() => setMobileOpen((v) => !v)}
-            className="flex h-8.5 w-8.5 items-center justify-center rounded-lg border border-border bg-card text-foreground lg:hidden"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-foreground hover:bg-secondary lg:hidden"
             aria-label="菜单"
           >
             {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
@@ -158,27 +161,23 @@ export function SiteHeader() {
         </div>
       </div>
 
-      {/* Mobile navigation drawer */}
+      {/* Mobile menu */}
       {mobileOpen && (
-        <div className="border-b border-border bg-background/95 px-4 py-3 backdrop-blur-xl lg:hidden">
+        <div className="border-b border-border bg-background px-4 py-3 lg:hidden">
           <div className="flex flex-col gap-1">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  onClick={() => setMobileOpen(false)}
-                  className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-foreground hover:bg-secondary"
-                >
-                  <Icon className="h-4 w-4 text-primary" />
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
+            {NAV_ITEMS.map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                onClick={() => setMobileOpen(false)}
+                className="rounded-lg px-3 py-2 text-sm text-foreground hover:bg-secondary"
+              >
+                {item.label}
+              </Link>
+            ))}
             <div className="mt-2 flex items-center justify-between gap-2 border-t border-border pt-3">
-              <span className="text-xs text-muted-foreground">目标标准过滤</span>
-              <div className="w-36">
+              <span className="text-xs text-muted-foreground">目标标准</span>
+              <div className="w-32">
                 <ParticleSelect
                   items={STANDARD_ITEMS}
                   value={standardFilter}
@@ -186,7 +185,7 @@ export function SiteHeader() {
                   mode="dither"
                   particleSize={2}
                   swatches
-                  ariaLabel="移动端 C++ 标准版本选择"
+                  ariaLabel="移动端标准版本"
                 />
               </div>
             </div>
