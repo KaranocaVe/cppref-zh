@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import { HeatmapReveal } from '@/components/canvasui/HeatmapReveal';
 import { DocArticleBody } from '@/components/doc/DocArticleBody';
+import { DocDiagramModal, type DiagramInfo } from '@/components/doc/DocDiagramModal';
+import { DocReadingDock } from '@/components/doc/DocReadingDock';
 import {
   DocSidebar,
   STANDARD_META_MAP,
@@ -136,6 +138,7 @@ export function DocPage() {
   const [notFound, setNotFound] = useState(false);
   const [copiedHeader, setCopiedHeader] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [inspectedDiagram, setInspectedDiagram] = useState<DiagramInfo | null>(null);
   const [activeHash, setActiveHash] = useState<string>(() => location.hash.replace(/^#/, ''));
   const copyTimerRef = useRef<number | null>(null);
 
@@ -157,9 +160,10 @@ export function DocPage() {
     setActiveHash(location.hash.replace(/^#/, ''));
   }, [location.hash]);
 
-  // Close mobile sidebar drawer on route change or Escape key
+  // Close mobile sidebar drawer & diagram modal on route change
   useEffect(() => {
     setMobileDrawerOpen(false);
+    setInspectedDiagram(null);
   }, [slug]);
 
   useEffect(() => {
@@ -282,6 +286,23 @@ export function DocPage() {
     });
   }, [resolvedHeader]);
 
+  const handleToggleBookmark = useCallback(() => {
+    if (!page) return;
+    toggleBookmark({
+      slug: page.slug,
+      title: page.title,
+      header: page.header,
+    });
+  }, [page, toggleBookmark]);
+
+  const handleOpenSearch = useCallback(() => {
+    setSearchOpen(true);
+  }, [setSearchOpen]);
+
+  const handleCloseDiagram = useCallback(() => {
+    setInspectedDiagram(null);
+  }, []);
+
   const bookmarked = page ? isBookmarked(page.slug) : false;
   const activeStdMeta = STANDARD_META_MAP[standardFilter];
 
@@ -299,7 +320,7 @@ export function DocPage() {
       {/* Magic UI ScrollProgress pinned cleanly right beneath sticky 52px header */}
       <ScrollProgress className="top-[52px] z-30 h-[1.5px] bg-none bg-foreground/70 dark:bg-primary" />
 
-      <div className="mx-auto flex max-w-[1380px] items-start gap-8 px-4 pt-6 pb-16 sm:px-6">
+      <div className="mx-auto flex max-w-[1380px] items-start gap-8 px-4 pt-6 pb-24 sm:px-6">
         {/* Sticky Borderless Left Navigation Rail */}
         <DocSidebar
           currentSlug={slug}
@@ -630,6 +651,7 @@ export function DocPage() {
                     lang={page.lang}
                     standardFilter={standardFilter}
                     onHashNavigate={setActiveHash}
+                    onInspectDiagram={setInspectedDiagram}
                   />
 
                   {/* Clean Hairline Prev / Next Cards */}
@@ -692,6 +714,23 @@ export function DocPage() {
           />
         )}
       </div>
+
+      {/* Floating Reading Dock (Magic UI Dock — reveals after scrolling > 360px) */}
+      {!notFound && page && (
+        <DocReadingDock
+          prev={page.prev}
+          next={page.next}
+          header={resolvedHeader}
+          copiedHeader={copiedHeader}
+          onCopyHeader={handleCopyHeader}
+          bookmarked={bookmarked}
+          onToggleBookmark={handleToggleBookmark}
+          onOpenSearch={handleOpenSearch}
+        />
+      )}
+
+      {/* Interactive Diagram Lens Lightbox Modal (Magic UI Lens) */}
+      <DocDiagramModal diagram={inspectedDiagram} onClose={handleCloseDiagram} />
 
       {/* Mobile Drawer for DocSidebar on screens < lg */}
       {mobileDrawerOpen && (

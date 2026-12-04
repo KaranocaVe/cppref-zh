@@ -869,10 +869,10 @@ function shapesFromSvg(text: string): THREE.Shape[] {
   for (const path of parsed.paths) {
     const style = path.userData?.style as { fill?: string } | undefined;
     if (style?.fill === "none") continue;
-    shapes.push(...path.toShapes(false));
+    shapes.push(...SVGLoader.createShapes(path));
   }
   if (shapes.length === 0) {
-    for (const path of parsed.paths) shapes.push(...path.toShapes(false));
+    for (const path of parsed.paths) shapes.push(...SVGLoader.createShapes(path));
   }
   if (shapes.length === 0) throw new Error("No fillable shapes in the SVG");
   return shapes;

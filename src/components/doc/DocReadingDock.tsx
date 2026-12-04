@@ -1,0 +1,231 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Check,
+  Hash,
+  Search,
+  Star,
+} from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { formatNavLabel } from '@/components/doc/DocSidebar';
+import { Dock, DockIcon } from '@/components/ui/dock';
+import { slugToRoute } from '@/lib/slug';
+import { cn } from '@/lib/utils';
+
+export interface DocReadingDockProps {
+  prev?: { label: string; slug: string };
+  next?: { label: string; slug: string };
+  header?: string;
+  copiedHeader: boolean;
+  onCopyHeader: () => void;
+  bookmarked: boolean;
+  onToggleBookmark: () => void;
+  onOpenSearch: () => void;
+}
+
+const SCROLL_SHOW_THRESHOLD = 360;
+
+const DOCK_ICON_CLASS =
+  'group relative rounded-xl p-0! text-muted-foreground transition-colors hover:bg-secondary/90 hover:text-foreground [&>div]:flex [&>div]:h-full [&>div]:w-full [&>div]:items-center [&>div]:justify-center';
+
+const DOCK_ACTION_CLASS =
+  'flex h-full w-full cursor-pointer items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60';
+
+const TOOLTIP_CLASS =
+  'pointer-events-none absolute -top-9 left-1/2 z-40 max-w-[240px] -translate-x-1/2 translate-y-1 truncate rounded-md border border-border/85 bg-popover/95 px-2 py-1 text-[11px] font-medium leading-none text-popover-foreground opacity-0 shadow-md backdrop-blur-md transition-all duration-150 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100';
+
+export function DocReadingDock({
+  prev,
+  next,
+  header,
+  copiedHeader,
+  onCopyHeader,
+  bookmarked,
+  onToggleBookmark,
+  onOpenSearch,
+}: DocReadingDockProps) {
+  const [visible, setVisible] = useState(
+    () => typeof window !== 'undefined' && window.scrollY > SCROLL_SHOW_THRESHOLD,
+  );
+
+  useEffect(() => {
+    const updateVisibility = () => {
+      const shouldShow = window.scrollY > SCROLL_SHOW_THRESHOLD;
+      setVisible((prevVisible) => (prevVisible === shouldShow ? prevVisible : shouldShow));
+    };
+
+    updateVisibility();
+    window.addEventListener('scroll', updateVisibility, { passive: true });
+    return () => window.removeEventListener('scroll', updateVisibility);
+  }, []);
+
+  const prevLabel = prev ? formatNavLabel(prev.label) : undefined;
+  const nextLabel = next ? formatNavLabel(next.label) : undefined;
+
+  return (
+    <div className="pointer-events-none fixed bottom-5 left-1/2 z-30 -translate-x-1/2">
+      <AnimatePresence>
+        {visible && (
+          <motion.div
+            initial={{ opacity: 0, y: 18, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 14, scale: 0.96 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className="pointer-events-auto"
+            role="toolbar"
+            aria-label="阅读快捷工具栏"
+          >
+          <Dock
+            iconSize={34}
+            iconMagnification={44}
+            iconDistance={100}
+            direction="middle"
+            className="mt-0 h-12 gap-1 rounded-2xl border border-border/85 bg-background/88 px-2 py-1 shadow-lg backdrop-blur-xl"
+          >
+            {/* 1. Previous document */}
+            <DockIcon
+              className={cn(
+                DOCK_ICON_CLASS,
+                !prev &&
+                  'cursor-not-allowed opacity-35 hover:bg-transparent hover:text-muted-foreground',
+              )}
+            >
+              {prev ? (
+                <Link
+                  to={slugToRoute(prev.slug)}
+                  aria-label={`上一篇：${prevLabel}`}
+                  className={DOCK_ACTION_CLASS}
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                </Link>
+              ) : (
+                <span
+                  role="button"
+                  aria-disabled="true"
+                  aria-label="无上一篇"
+                  className="flex h-full w-full cursor-not-allowed items-center justify-center rounded-xl"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                </span>
+              )}
+              <span className={TOOLTIP_CLASS} role="tooltip">
+                {prev ? `上一篇 · ${prevLabel}` : '无上一篇'}
+              </span>
+            </DockIcon>
+
+            <span className="mx-0.5 h-4 w-px shrink-0 bg-border/80" aria-hidden="true" />
+
+            {/* 2. Global search */}
+            <DockIcon className={DOCK_ICON_CLASS}>
+              <button
+                type="button"
+                onClick={onOpenSearch}
+                aria-label="全站搜索"
+                className={DOCK_ACTION_CLASS}
+              >
+                <Search className="h-4 w-4" />
+              </button>
+              <span className={TOOLTIP_CLASS} role="tooltip">
+                全站搜索 (⌘K)
+              </span>
+            </DockIcon>
+
+            {/* 3. Copy #include <header> */}
+            {header && (
+              <DockIcon className={DOCK_ICON_CLASS}>
+                <button
+                  type="button"
+                  onClick={onCopyHeader}
+                  aria-label={`复制 #include ${header}`}
+                  className={DOCK_ACTION_CLASS}
+                >
+                  {copiedHeader ? (
+                    <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                  ) : (
+                    <Hash className="h-4 w-4" />
+                  )}
+                </button>
+                <span className={cn(TOOLTIP_CLASS, !copiedHeader && 'font-mono')} role="tooltip">
+                  {copiedHeader ? '已复制 #include' : `复制 #include ${header}`}
+                </span>
+              </DockIcon>
+            )}
+
+            {/* 4. Bookmark toggle */}
+            <DockIcon
+              className={cn(
+                DOCK_ICON_CLASS,
+                bookmarked && 'bg-secondary/85 text-foreground',
+              )}
+            >
+              <button
+                type="button"
+                onClick={onToggleBookmark}
+                aria-pressed={bookmarked}
+                aria-label={bookmarked ? '取消收藏' : '收藏此页'}
+                className={DOCK_ACTION_CLASS}
+              >
+                <Star className={cn('h-4 w-4', bookmarked && 'fill-current')} />
+              </button>
+              <span className={TOOLTIP_CLASS} role="tooltip">
+                {bookmarked ? '已收藏（点击取消）' : '收藏此页'}
+              </span>
+            </DockIcon>
+
+            {/* 5. Back to top */}
+            <DockIcon className={DOCK_ICON_CLASS}>
+              <button
+                type="button"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                aria-label="返回顶部"
+                className={DOCK_ACTION_CLASS}
+              >
+                <ArrowUp className="h-4 w-4" />
+              </button>
+              <span className={TOOLTIP_CLASS} role="tooltip">
+                返回顶部
+              </span>
+            </DockIcon>
+
+            <span className="mx-0.5 h-4 w-px shrink-0 bg-border/80" aria-hidden="true" />
+
+            {/* 6. Next document */}
+            <DockIcon
+              className={cn(
+                DOCK_ICON_CLASS,
+                !next &&
+                  'cursor-not-allowed opacity-35 hover:bg-transparent hover:text-muted-foreground',
+              )}
+            >
+              {next ? (
+                <Link
+                  to={slugToRoute(next.slug)}
+                  aria-label={`下一篇：${nextLabel}`}
+                  className={DOCK_ACTION_CLASS}
+                >
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              ) : (
+                <span
+                  role="button"
+                  aria-disabled="true"
+                  aria-label="无下一篇"
+                  className="flex h-full w-full cursor-not-allowed items-center justify-center rounded-xl"
+                >
+                  <ArrowRight className="h-4 w-4" />
+                </span>
+              )}
+              <span className={TOOLTIP_CLASS} role="tooltip">
+                {next ? `下一篇 · ${nextLabel}` : '无下一篇'}
+              </span>
+            </DockIcon>
+          </Dock>
+        </motion.div>
+      )}
+      </AnimatePresence>
+    </div>
+  );
+}

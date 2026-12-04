@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
 import { CodeComparison } from '@/components/ui/code-comparison';
+import { HyperText } from '@/components/ui/hyper-text';
 import { slugToRoute } from '@/lib/slug';
 import { cn } from '@/lib/utils';
 
@@ -201,7 +202,15 @@ export function ModernCppCompare() {
 
       {/* Minimal 1-line footer strip with direct doc links */}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span className="font-mono text-[11.5px]">{current.standardNote}</span>
+        <HyperText
+          key={current.id}
+          as="span"
+          duration={360}
+          animateOnHover={true}
+          className="py-0 font-mono text-[11.5px] font-normal text-muted-foreground"
+        >
+          {current.standardNote}
+        </HyperText>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           {current.docLinks.map((doc) => (
             <Link

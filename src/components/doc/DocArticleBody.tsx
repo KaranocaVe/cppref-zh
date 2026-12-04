@@ -9,6 +9,7 @@ export interface DocArticleBodyProps {
   lang: 'cpp' | 'c' | 'meta';
   standardFilter: CppStandardFilter;
   onHashNavigate?: (hash: string) => void;
+  onInspectDiagram?: (info: { src: string; alt: string }) => void;
 }
 
 function encodeBase64Utf8(str: string): string {
@@ -140,12 +141,70 @@ function scrollToHashTarget(rawHash: string) {
   }
 }
 
+function resolveDiagramSrc(img: HTMLImageElement): string {
+  const srcset = img.getAttribute('srcset');
+  if (srcset) {
+    let bestUrl: string | null = null;
+    let bestDensity = 1;
+    for (const part of srcset.split(',')) {
+      const tokens = part.trim().split(/\s+/);
+      const candidate = tokens[0];
+      if (!candidate || !candidate.startsWith('/common/images/')) continue;
+      const descriptor = tokens[1] ?? '1x';
+      const match = descriptor.match(/^([\d.]+)x$/i);
+      const density = match ? Number.parseFloat(match[1]) : 1;
+      if (density >= bestDensity) {
+        bestDensity = density;
+        bestUrl = candidate;
+      }
+    }
+    if (bestUrl) return bestUrl;
+  }
+  return img.getAttribute('src') || img.src;
+}
+
+function createZoomInSvg(): SVGSVGElement {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('width', '12');
+  svg.setAttribute('height', '12');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+
+  const circle = document.createElementNS(ns, 'circle');
+  circle.setAttribute('cx', '11');
+  circle.setAttribute('cy', '11');
+  circle.setAttribute('r', '8');
+  svg.appendChild(circle);
+
+  const lines: [string, string, string, string][] = [
+    ['21', '21', '16.65', '16.65'],
+    ['11', '8', '11', '14'],
+    ['8', '11', '14', '11'],
+  ];
+  for (const [x1, y1, x2, y2] of lines) {
+    const line = document.createElementNS(ns, 'line');
+    line.setAttribute('x1', x1);
+    line.setAttribute('y1', y1);
+    line.setAttribute('x2', x2);
+    line.setAttribute('y2', y2);
+    svg.appendChild(line);
+  }
+  return svg;
+}
+
 export function DocArticleBody({
   slug,
   html,
   lang,
   standardFilter,
   onHashNavigate,
+  onInspectDiagram,
 }: DocArticleBodyProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
@@ -268,6 +327,42 @@ export function DocArticleBody({
       shell.appendChild(block);
     });
 
+    // 4. Enhance cppreference diagrams with interactive Lens inspection affordance
+    const diagramImages = container.querySelectorAll<HTMLImageElement>(
+      'img[src^="/common/images/"]',
+    );
+    diagramImages.forEach((img) => {
+      if (img.closest('.cppref-diagram-wrap') || !img.parentNode) return;
+
+      // Remove legacy MediaWiki image maps pointing to broken relative .html files
+      // so clicking anywhere on inheritance diagrams opens the Lens inspector.
+      if (img.hasAttribute('usemap')) {
+        img.removeAttribute('usemap');
+      }
+
+      const figure = document.createElement('figure');
+      figure.className =
+        'cppref-diagram-wrap group relative my-3.5 inline-block max-w-full cursor-zoom-in align-middle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:rounded-xl';
+      figure.setAttribute('role', 'button');
+      figure.setAttribute('tabindex', '0');
+      figure.setAttribute('aria-label', '点击放大镜精读图表');
+
+      // Move default vertical margin from img onto figure so the hover badge hugs the frame
+      img.style.margin = '0';
+      img.style.display = 'block';
+
+      const badge = document.createElement('span');
+      badge.setAttribute('aria-hidden', 'true');
+      badge.className =
+        'pointer-events-none absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-border/80 bg-background/90 px-2 py-1 text-[11px] font-medium leading-none text-foreground/85 opacity-0 shadow-sm backdrop-blur-md transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100';
+      badge.appendChild(createZoomInSvg());
+      badge.appendChild(document.createTextNode('点击放大镜精读'));
+
+      img.parentNode.insertBefore(figure, img);
+      figure.appendChild(img);
+      figure.appendChild(badge);
+    });
+
     return () => {
       ac.abort();
       for (const t of timers) {
@@ -276,13 +371,36 @@ export function DocArticleBody({
     };
   }, [slug, html, lang]);
 
-  // Delegated SPA link interception for internal doc links & hash anchors
+  // Delegated SPA link & diagram inspection interception
   const handleClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
         return;
       }
       const target = e.target as HTMLElement | null;
+
+      // Check diagram click BEFORE <a> handling (MediaWiki often wraps diagrams in <a target="_blank">)
+      const diagramWrap = target?.closest('.cppref-diagram-wrap');
+      const directDiagramImg =
+        target instanceof HTMLImageElement &&
+        (target.getAttribute('src') ?? '').startsWith('/common/images/')
+          ? target
+          : null;
+      const diagramImg =
+        directDiagramImg ??
+        diagramWrap?.querySelector<HTMLImageElement>('img[src^="/common/images/"]') ??
+        null;
+
+      if (diagramImg && onInspectDiagram) {
+        e.preventDefault();
+        e.stopPropagation();
+        onInspectDiagram({
+          src: resolveDiagramSrc(diagramImg),
+          alt: (diagramImg.getAttribute('alt') || diagramImg.getAttribute('title') || '').trim(),
+        });
+        return;
+      }
+
       const anchor = target?.closest('a');
       if (!anchor) return;
       if (anchor.target === '_blank' || anchor.hasAttribute('download')) return;
@@ -321,7 +439,24 @@ export function DocArticleBody({
         navigate(href);
       }
     },
-    [slug, navigate, onHashNavigate],
+    [slug, navigate, onHashNavigate, onInspectDiagram],
+  );
+
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const target = e.target as HTMLElement | null;
+      const diagramWrap = target?.closest('.cppref-diagram-wrap');
+      if (!diagramWrap || !onInspectDiagram) return;
+      const diagramImg = diagramWrap.querySelector<HTMLImageElement>('img[src^="/common/images/"]');
+      if (!diagramImg) return;
+      e.preventDefault();
+      onInspectDiagram({
+        src: resolveDiagramSrc(diagramImg),
+        alt: (diagramImg.getAttribute('alt') || diagramImg.getAttribute('title') || '').trim(),
+      });
+    },
+    [onInspectDiagram],
   );
 
   return (
@@ -330,6 +465,7 @@ export function DocArticleBody({
       className="cppref-article min-w-0"
       data-std-filter={standardFilter}
       onClick={handleClick}
+      onKeyDown={handleKeyDown}
     />
   );
 }

@@ -3003,9 +3003,9 @@ export function ParticleSelect({
       ref={rootRef}
       className={className}
       style={{
-        display: "inline-block",
+        display: "inline-flex",
+        alignItems: "center",
         verticalAlign: "middle",
-        minHeight: 40,
         ...style,
       }}
     />

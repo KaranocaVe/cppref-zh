@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -11,6 +11,10 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import { Canvas } from '@/components/canvasui/Canvas';
+import { HeatmapReveal } from '@/components/canvasui/HeatmapReveal';
+import { GlareHover } from '@/components/ui/glare-hover';
+import { HyperText } from '@/components/ui/hyper-text';
 import { useApp } from '@/context/app-context';
 import { slugToRoute } from '@/lib/slug';
 import { cn } from '@/lib/utils';
@@ -22,6 +26,8 @@ import {
   Tree,
   type TreeViewElement,
 } from '@/components/ui/file-tree';
+
+const HEADER_CHARSET = Object.freeze('abcdefghijklmnopqrstuvwxyz0123456789_<>'.split(''));
 
 type PageTab = 'headers' | 'containers';
 type TrackFilter = 'all' | 'cpp' | 'c';
@@ -290,12 +296,12 @@ function ComplexityBadge({ cell }: { cell: ComplexityCell }) {
 
 function HeadersSkeleton() {
   return (
-    <div className="mx-auto max-w-[1380px] border-x border-dashed border-border/65 bg-background px-5 py-8 sm:px-8">
-      <div className="mb-6 border-b border-border/75 pb-5">
+    <div className="mx-auto max-w-[1380px] border-x border-dashed border-border/65 bg-background">
+      <div className="border-b border-border/75 px-5 py-7 sm:px-8">
         <div className="h-8 w-64 animate-pulse rounded-md bg-muted" />
         <div className="mt-4 h-9 w-full animate-pulse rounded-lg bg-muted/60" />
       </div>
-      <div className="flex flex-col gap-6 lg:flex-row">
+      <div className="flex flex-col gap-6 px-5 py-6 sm:px-8 lg:flex-row">
         <div className="h-[520px] w-full animate-pulse rounded-xl bg-muted/50 lg:w-64" />
         <div className="grid flex-1 grid-cols-1 gap-px overflow-hidden rounded-xl border border-border/75 bg-border/65 md:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 9 }).map((_, i) => (
@@ -308,10 +314,11 @@ function HeadersSkeleton() {
 }
 
 export function HeadersPage() {
-  const { headers, ensureHeaders } = useApp();
+  const { headers, ensureHeaders, isDark } = useApp();
   const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState<PageTab>('headers');
+  const [tabSwitching, setTabSwitching] = useState(false);
   const [query, setQuery] = useState('');
   const [track, setTrack] = useState<TrackFilter>('all');
   const [stdFilter, setStdFilter] = useState<StdFilter>('ALL');
@@ -322,9 +329,43 @@ export function HeadersPage() {
   const [containerFamily, setContainerFamily] = useState<'all' | ContainerFamily>('all');
   const [hoveredContainer, setHoveredContainer] = useState<string>('std::vector');
 
+  const tabTimerRef = useRef<number | null>(null);
+
+  const heatmapColors = useMemo(
+    () =>
+      isDark
+        ? ['#09090b', '#18181b', '#27272a', '#2563eb', '#93c5fd']
+        : ['#ffffff', '#f4f4f5', '#e4e4e7', '#60a5fa', '#2563eb'],
+    [isDark],
+  );
+
   useEffect(() => {
     void ensureHeaders();
   }, [ensureHeaders]);
+
+  useEffect(() => {
+    return () => {
+      if (tabTimerRef.current !== null) {
+        window.clearTimeout(tabTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleTabSwitch = useCallback(
+    (next: PageTab) => {
+      if (next === activeTab) return;
+      if (tabTimerRef.current !== null) {
+        window.clearTimeout(tabTimerRef.current);
+      }
+      setTabSwitching(true);
+      setActiveTab(next);
+      tabTimerRef.current = window.setTimeout(() => {
+        setTabSwitching(false);
+        tabTimerRef.current = null;
+      }, 150);
+    },
+    [activeTab],
+  );
 
   const counts = useMemo(() => {
     const list = headers ?? [];
@@ -431,131 +472,159 @@ export function HeadersPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1380px] border-x border-dashed border-border/65 bg-background px-5 py-8 sm:px-8">
-      {/* Minimal Editorial Header + Integrated Toolbar */}
-      <header className="mb-6 border-b border-border/75 pb-5">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-[28px]">
-            标准库标头与容器复杂度
-          </h1>
+    <div className="mx-auto max-w-[1380px] border-x border-dashed border-border/65 bg-background">
+      {/* Unified Tactile Editorial Header wrapped in CanvasUI paper texture */}
+      <header className="relative border-b border-border/75">
+        <Canvas
+          layer="background"
+          preset="paper"
+          roughness={0.2}
+          weave={0.05}
+          folds={0}
+          crumples={0}
+          stains={0}
+          interactive={true}
+          glow={0.09}
+          color={isDark ? '#09090b' : '#ffffff'}
+          shadow={isDark ? '#18181b' : '#e4e4e7'}
+          className="w-full"
+        >
+          <div className="px-5 py-7 sm:px-8">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-[28px]">
+                标准库标头与容器复杂度
+              </h1>
 
-          {/* Segmented Tab Switch */}
-          <div
-            role="tablist"
-            aria-label="页面视图切换"
-            className="inline-flex self-start rounded-lg border border-border/80 bg-secondary/45 p-0.5 sm:self-auto"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'headers'}
-              onClick={() => setActiveTab('headers')}
-              className={cn(
-                'cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
-                activeTab === 'headers'
-                  ? 'bg-foreground text-background'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              标头目录 · <span className="font-mono">{counts.total}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'containers'}
-              onClick={() => setActiveTab('containers')}
-              className={cn(
-                'cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
-                activeTab === 'containers'
-                  ? 'bg-foreground text-background'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              容器复杂度 · <span className="font-mono">{STL_CONTAINERS.length}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Inline Toolbar when viewing Headers Directory */}
-        {activeTab === 'headers' && (
-          <div className="mt-4 flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative w-full sm:w-68">
-                <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                <input
-                  type="text"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="搜索 <vector>、ranges、并发…"
-                  className="h-8.5 w-full rounded-lg border border-border/80 bg-background pr-8 pl-8.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-foreground/40 focus:outline-none"
-                />
-                {query && (
-                  <button
-                    type="button"
-                    onClick={() => setQuery('')}
-                    aria-label="清空搜索"
-                    className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </div>
-
-              {/* Track tabs */}
-              <div className="inline-flex rounded-lg border border-border/80 bg-secondary/40 p-0.5">
-                {(
-                  [
-                    { id: 'all', label: `全部 ${counts.total}` },
-                    { id: 'cpp', label: `C++ ${counts.cpp}` },
-                    { id: 'c', label: `C ${counts.c}` },
-                  ] as const
-                ).map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => {
-                      setTrack(t.id);
-                      setActiveGroup(null);
-                      if (t.id === 'c' && stdFilter !== 'ALL') setStdFilter('ALL');
-                    }}
-                    className={cn(
-                      'cursor-pointer rounded-md px-2.5 py-1 font-mono text-[11px] font-medium transition-colors',
-                      track === t.id
-                        ? 'bg-background text-foreground shadow-2xs'
-                        : 'text-muted-foreground hover:text-foreground',
-                    )}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Standard filter pills */}
-            <div className="flex flex-wrap items-center gap-1">
-              {STD_FILTER_OPTIONS.map((opt) => (
+              {/* Segmented Tab Switch */}
+              <div
+                role="tablist"
+                aria-label="页面视图切换"
+                className="inline-flex self-start rounded-lg border border-border/80 bg-secondary/45 p-0.5 sm:self-auto"
+              >
                 <button
-                  key={opt.value}
                   type="button"
-                  onClick={() => {
-                    setStdFilter(opt.value);
-                    if (opt.value !== 'ALL' && track === 'c') setTrack('cpp');
-                  }}
+                  role="tab"
+                  aria-selected={activeTab === 'headers'}
+                  onClick={() => handleTabSwitch('headers')}
                   className={cn(
-                    'cursor-pointer rounded-md border px-2 py-1 font-mono text-[11px] font-medium transition-colors',
-                    stdFilter === opt.value
-                      ? 'border-foreground bg-foreground text-background'
-                      : 'border-border/75 bg-background text-muted-foreground hover:border-foreground/30 hover:text-foreground',
+                    'cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+                    activeTab === 'headers'
+                      ? 'bg-foreground text-background'
+                      : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  {opt.label}
+                  标头目录 · <span className="font-mono">{counts.total}</span>
                 </button>
-              ))}
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'containers'}
+                  onClick={() => handleTabSwitch('containers')}
+                  className={cn(
+                    'cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+                    activeTab === 'containers'
+                      ? 'bg-foreground text-background'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  容器复杂度 · <span className="font-mono">{STL_CONTAINERS.length}</span>
+                </button>
+              </div>
             </div>
+
+            {/* Inline Toolbar when viewing Headers Directory */}
+            {activeTab === 'headers' && (
+              <div className="mt-4 flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative w-full sm:w-68">
+                    <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                    <input
+                      type="text"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder="搜索 <vector>、ranges、并发…"
+                      className="h-8.5 w-full rounded-lg border border-border/80 bg-background/95 pr-8 pl-8.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-foreground/40 focus:outline-none"
+                    />
+                    {query && (
+                      <button
+                        type="button"
+                        onClick={() => setQuery('')}
+                        aria-label="清空搜索"
+                        className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Track tabs */}
+                  <div className="inline-flex rounded-lg border border-border/80 bg-secondary/40 p-0.5">
+                    {(
+                      [
+                        { id: 'all', label: `全部 ${counts.total}` },
+                        { id: 'cpp', label: `C++ ${counts.cpp}` },
+                        { id: 'c', label: `C ${counts.c}` },
+                      ] as const
+                    ).map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => {
+                          setTrack(t.id);
+                          setActiveGroup(null);
+                          if (t.id === 'c' && stdFilter !== 'ALL') setStdFilter('ALL');
+                        }}
+                        className={cn(
+                          'cursor-pointer rounded-md px-2.5 py-1 font-mono text-[11px] font-medium transition-colors',
+                          track === t.id
+                            ? 'bg-background text-foreground shadow-2xs'
+                            : 'text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Standard filter pills */}
+                <div className="flex flex-wrap items-center gap-1">
+                  {STD_FILTER_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => {
+                        setStdFilter(opt.value);
+                        if (opt.value !== 'ALL' && track === 'c') setTrack('cpp');
+                      }}
+                      className={cn(
+                        'cursor-pointer rounded-md border px-2 py-1 font-mono text-[11px] font-medium transition-colors',
+                        stdFilter === opt.value
+                          ? 'border-foreground bg-foreground text-background'
+                          : 'border-border/75 bg-background/90 text-muted-foreground hover:border-foreground/30 hover:text-foreground',
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
-        )}
+        </Canvas>
       </header>
 
+      {/* Main Tab Body wrapped in CanvasUI HeatmapReveal */}
+      <div className="px-5 py-6 sm:px-8">
+        <HeatmapReveal
+          loading={tabSwitching}
+          layer="overlay"
+          duration={0.3}
+          contour={0.24}
+          spread={0.3}
+          bleed={16}
+          colors={heatmapColors}
+        >
       {/* TAB 1: Headers Directory (Borderless Sticky FileTree + Hairline 3-Column Grid) */}
       {activeTab === 'headers' ? (
         <section aria-label="标准库标头目录" className="flex flex-col gap-6 lg:flex-row lg:items-start">
@@ -678,9 +747,18 @@ export function HeadersPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <Link
                       to={slugToRoute(selectedHeader.slug)}
-                      className="font-mono text-sm font-semibold text-foreground hover:text-primary"
+                      className="inline-flex items-center font-mono text-sm font-semibold text-foreground transition-colors hover:text-primary"
                     >
-                      {selectedHeader.name}
+                      <HyperText
+                        key={selectedSlug ?? selectedHeader.slug}
+                        as="span"
+                        duration={320}
+                        animateOnHover={true}
+                        characterSet={HEADER_CHARSET}
+                        className="inline-flex py-0 font-mono text-sm font-semibold leading-snug lowercase tracking-tight text-current"
+                      >
+                        {selectedHeader.name}
+                      </HyperText>
                     </Link>
                     <span
                       className={cn(
@@ -698,23 +776,31 @@ export function HeadersPage() {
                 </div>
 
                 <div className="flex shrink-0 items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void copyInclude(selectedHeader.name)}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border/80 bg-background px-2.5 py-1.5 font-mono text-[11px] text-foreground transition-colors hover:border-foreground/30"
+                  <GlareHover
+                    background="transparent"
+                    color={isDark ? '#ffffff' : '#097df6'}
+                    opacity={isDark ? 0.12 : 0.08}
+                    duration={450}
+                    className="shrink-0 rounded-md"
                   >
-                    {copiedName === selectedHeader.name ? (
-                      <>
-                        <Check className="h-3 w-3 text-emerald-500" />
-                        <span>已复制</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3 w-3 text-muted-foreground" />
-                        <span>#include</span>
-                      </>
-                    )}
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => void copyInclude(selectedHeader.name)}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border/80 bg-background px-2.5 py-1.5 font-mono text-[11px] text-foreground transition-colors hover:border-foreground/30"
+                    >
+                      {copiedName === selectedHeader.name ? (
+                        <>
+                          <Check className="h-3 w-3 text-emerald-500" />
+                          <span>已复制</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3 text-muted-foreground" />
+                          <span>#include</span>
+                        </>
+                      )}
+                    </button>
+                  </GlareHover>
                   <Link
                     to={slugToRoute(selectedHeader.slug)}
                     className="inline-flex items-center gap-1 rounded-md bg-foreground px-3 py-1.5 text-xs font-medium text-background transition-opacity hover:opacity-85"
@@ -811,29 +897,37 @@ export function HeadersPage() {
                             )}
                           </div>
 
-                          <button
-                            type="button"
-                            onClick={() => void copyInclude(h.name)}
-                            title={`复制 #include ${h.name}`}
-                            className={cn(
-                              'inline-flex shrink-0 cursor-pointer items-center gap-1 rounded border px-2 py-0.5 font-mono text-[11px] transition-colors',
-                              isCopied
-                                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                                : 'border-border/75 bg-background text-muted-foreground hover:border-foreground/30 hover:text-foreground',
-                            )}
+                          <GlareHover
+                            background="transparent"
+                            color={isDark ? '#ffffff' : '#097df6'}
+                            opacity={isDark ? 0.12 : 0.08}
+                            duration={450}
+                            className="shrink-0 rounded-md"
                           >
-                            {isCopied ? (
-                              <>
-                                <Check className="h-3 w-3" />
-                                <span>已复制</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="h-3 w-3" />
-                                <span>#include</span>
-                              </>
-                            )}
-                          </button>
+                            <button
+                              type="button"
+                              onClick={() => void copyInclude(h.name)}
+                              title={`复制 #include ${h.name}`}
+                              className={cn(
+                                'inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] transition-colors',
+                                isCopied
+                                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                                  : 'border-border/75 bg-background text-muted-foreground hover:border-foreground/30 hover:text-foreground',
+                              )}
+                            >
+                              {isCopied ? (
+                                <>
+                                  <Check className="h-3 w-3" />
+                                  <span>已复制</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3 w-3" />
+                                  <span>#include</span>
+                                </>
+                              )}
+                            </button>
+                          </GlareHover>
                         </div>
                       </article>
                     );
@@ -999,6 +1093,8 @@ export function HeadersPage() {
           </div>
         </section>
       )}
+        </HeatmapReveal>
+      </div>
     </div>
   );
 }

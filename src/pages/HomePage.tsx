@@ -2,9 +2,10 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { Canvas } from '@/components/canvasui/Canvas';
-import { WireframeObject } from '@/components/canvasui/WireframeObject';
 import { BlurFade } from '@/components/ui/blur-fade';
 import { BorderBeam } from '@/components/ui/border-beam';
+import { GlareHover } from '@/components/ui/glare-hover';
+import { CppSculpture } from '@/components/home/CppSculpture';
 import { ModernCppCompare } from '@/components/home/ModernCppCompare';
 import { QuickReferenceDirectory } from '@/components/home/QuickReferenceDirectory';
 import { useApp } from '@/context/app-context';
@@ -79,22 +80,31 @@ export function HomePage() {
                 ISO/IEC 14882 · {archiveDate} 中文归档 · {totalPages.toLocaleString()} 词条
               </p>
 
-              {/* Focal search trigger with restrained BorderBeam */}
+              {/* Focal search trigger with restrained GlareHover + BorderBeam */}
               <div className="relative mt-5 max-w-xl overflow-hidden rounded-xl">
-                <button
-                  type="button"
-                  onClick={() => setSearchOpen(true)}
-                  className="group relative flex h-11 w-full cursor-pointer items-center gap-3 rounded-xl border border-border bg-background/95 px-3.5 text-left shadow-xs transition-colors hover:border-foreground/30 focus-visible:border-foreground/50 focus-visible:outline-none"
-                  aria-label="搜索符号、标头或中文概念"
+                <GlareHover
+                  background="transparent"
+                  color={isDark ? '#ffffff' : '#097df6'}
+                  opacity={isDark ? 0.1 : 0.08}
+                  duration={520}
+                  width="100%"
+                  className="rounded-xl block"
                 >
-                  <Search className="h-4 w-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
-                  <span className="flex-1 truncate text-sm text-muted-foreground transition-colors group-hover:text-foreground/85">
-                    搜索符号、标头或中文概念…
-                  </span>
-                  <kbd className="rounded border border-border bg-muted/70 px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-muted-foreground">
-                    ⌘K
-                  </kbd>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setSearchOpen(true)}
+                    className="group relative flex h-11 w-full cursor-pointer items-center gap-3 rounded-xl border border-border bg-background/95 px-3.5 text-left shadow-xs transition-colors hover:border-foreground/30 focus-visible:border-foreground/50 focus-visible:outline-none"
+                    aria-label="搜索符号、标头或中文概念"
+                  >
+                    <Search className="h-4 w-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
+                    <span className="flex-1 truncate text-sm text-muted-foreground transition-colors group-hover:text-foreground/85">
+                      搜索符号、标头或中文概念…
+                    </span>
+                    <kbd className="rounded border border-border bg-muted/70 px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-muted-foreground">
+                      ⌘K
+                    </kbd>
+                  </button>
+                </GlareHover>
                 <BorderBeam
                   size={130}
                   duration={10}
@@ -159,22 +169,9 @@ export function HomePage() {
               )}
             </div>
 
-            {/* Right: Pure frameless CanvasUI WireframeObject floating in negative space */}
+            {/* Right: Pure frameless CanvasUI 3D C++ monolith floating in negative space */}
             <div className="hidden lg:col-span-4 lg:flex lg:items-center lg:justify-center">
-              <WireframeObject
-                src="/cpp-emblem.svg"
-                lineColor={isDark ? '#a1a1aa' : '#18181b'}
-                nodeColor={isDark ? '#60a5fa' : '#097df6'}
-                nodes={true}
-                nodeSize={2.4}
-                hiddenLines={0.22}
-                scan={0.26}
-                orbit={true}
-                zoom={false}
-                autoRotate={true}
-                autoRotateSpeed={0.3}
-                className="h-[210px] w-full max-w-[300px] cursor-grab active:cursor-grabbing"
-              />
+              <CppSculpture isDark={isDark} />
             </div>
           </div>
         </Canvas>

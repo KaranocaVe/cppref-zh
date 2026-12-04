@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Github, Menu, Search, X } from 'lucide-react';
 import { AnimatedThemeToggler } from '@/components/ui/animated-theme-toggler';
+import { GlareHover } from '@/components/ui/glare-hover';
 import { ParticleSelect, type ParticleSelectItem } from '@/components/canvasui/ParticleSelect';
 import { useApp } from '@/context/app-context';
 import type { CppStandardFilter } from '@/types/content';
@@ -27,7 +28,7 @@ const STANDARD_ITEMS: ParticleSelectItem[] = [
 ];
 
 export function SiteHeader() {
-  const { standardFilter, setStandardFilter, setSearchOpen } = useApp();
+  const { isDark, standardFilter, setStandardFilter, setSearchOpen } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
 
@@ -106,21 +107,40 @@ export function SiteHeader() {
 
         {/* Right: Search + Standard ParticleSelect + Theme + GitHub */}
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setSearchOpen(true)}
-            className="group flex h-8 items-center gap-2 rounded-lg border border-border bg-secondary/50 px-2.5 text-xs text-muted-foreground transition-colors hover:border-foreground/25 hover:text-foreground sm:w-52 md:w-60"
-            aria-label="打开全站搜索"
+          <GlareHover
+            background="transparent"
+            color={isDark ? '#ffffff' : '#097df6'}
+            opacity={isDark ? 0.1 : 0.08}
+            duration={480}
+            className="rounded-lg"
           >
-            <Search className="h-3.5 w-3.5 shrink-0 opacity-70 group-hover:opacity-100" />
-            <span className="hidden truncate sm:inline">搜索符号、标头…</span>
-            <kbd className="ml-auto hidden rounded border border-border bg-background px-1.5 py-px font-mono text-[10px] text-muted-foreground sm:inline-block">
-              ⌘K
-            </kbd>
-          </button>
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              className="group flex h-8 items-center gap-2 rounded-lg border border-border bg-secondary/50 px-2.5 text-xs text-muted-foreground transition-colors hover:border-foreground/25 hover:text-foreground sm:w-52 md:w-60"
+              aria-label="打开全站搜索"
+            >
+              <Search className="h-3.5 w-3.5 shrink-0 opacity-70 group-hover:opacity-100" />
+              <span className="hidden truncate sm:inline">搜索符号、标头…</span>
+              <kbd className="ml-auto hidden rounded border border-border bg-background px-1.5 py-px font-mono text-[10px] text-muted-foreground sm:inline-block">
+                ⌘K
+              </kbd>
+            </button>
+          </GlareHover>
 
-          <div className="hidden w-[108px] md:block" title="按目标 C++ 标准过滤文档接口">
+          <div
+            className="hidden h-8 w-[104px] items-center md:flex"
+            title="按目标 C++ 标准过滤文档接口"
+          >
             <ParticleSelect
+              className="h-8 w-full"
+              style={
+                {
+                  '--ps-height': '32px',
+                  '--ps-radius': 'var(--radius-lg)',
+                  '--ps-font-size': '12px',
+                } as React.CSSProperties
+              }
               items={STANDARD_ITEMS}
               value={standardFilter}
               onChange={(val) => setStandardFilter(val as CppStandardFilter)}

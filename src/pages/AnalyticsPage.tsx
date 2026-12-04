@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowUpRight,
@@ -8,6 +8,8 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import { Canvas } from '@/components/canvasui/Canvas';
+import { ParticleSelect, type ParticleSelectItem } from '@/components/canvasui/ParticleSelect';
 import { useApp } from '@/context/app-context';
 import { slugToRoute } from '@/lib/slug';
 import { cn } from '@/lib/utils';
@@ -22,8 +24,16 @@ import {
   type IncomeOverviewPeriod,
 } from '@/components/income-overview-chart';
 
-const STANDARD_ORDER = ['C++11', 'C++14', 'C++17', 'C++20', 'C++23', 'C++26'] as const;
-type TrackedStd = (typeof STANDARD_ORDER)[number];
+type TrackedStd = 'C++11' | 'C++14' | 'C++17' | 'C++20' | 'C++23' | 'C++26';
+
+const COMPILER_STD_ITEMS: ParticleSelectItem[] = [
+  { value: 'C++11', label: 'C++11', color: '#0ea5e9' },
+  { value: 'C++14', label: 'C++14', color: '#06b6d4' },
+  { value: 'C++17', label: 'C++17', color: '#14b8a6' },
+  { value: 'C++20', label: 'C++20', color: '#6366f1' },
+  { value: 'C++23', label: 'C++23', color: '#10b981' },
+  { value: 'C++26', label: 'C++26', color: '#a855f7' },
+];
 
 function formatPaperLabel(paper?: string): string {
   if (!paper) return '—';
@@ -72,26 +82,28 @@ function SupportPill({ raw }: { raw: string }) {
 
 function AnalyticsSkeleton() {
   return (
-    <div className="mx-auto max-w-[1380px] border-x border-dashed border-border/65 bg-background px-5 py-8 sm:px-8">
-      <div className="mb-8 border-b border-border/75 pb-5">
+    <div className="mx-auto max-w-[1380px] border-x border-dashed border-border/65 bg-background">
+      <div className="border-b border-border/75 px-5 py-7 sm:px-8">
         <div className="h-8 w-56 animate-pulse rounded-md bg-muted" />
         <div className="mt-2.5 h-4 w-80 animate-pulse rounded bg-muted/70" />
       </div>
-      <div className="mb-10 grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <div className="mebius-tray">
-          <div className="h-[460px] animate-pulse rounded-2xl bg-card/70" />
+      <div className="px-5 py-7 sm:px-8">
+        <div className="mb-10 grid grid-cols-1 gap-6 xl:grid-cols-2">
+          <div className="mebius-tray">
+            <div className="h-[460px] animate-pulse rounded-2xl bg-card/70" />
+          </div>
+          <div className="mebius-tray">
+            <div className="h-[460px] animate-pulse rounded-2xl bg-card/70" />
+          </div>
         </div>
-        <div className="mebius-tray">
-          <div className="h-[460px] animate-pulse rounded-2xl bg-card/70" />
-        </div>
+        <div className="h-96 animate-pulse rounded-xl border border-border/75 bg-card/50" />
       </div>
-      <div className="h-96 animate-pulse rounded-xl border border-border/75 bg-card/50" />
     </div>
   );
 }
 
 export function AnalyticsPage() {
-  const { analytics, ensureAnalytics } = useApp();
+  const { analytics, ensureAnalytics, isDark } = useApp();
   const navigate = useNavigate();
   const matrixRef = useRef<HTMLElement>(null);
 
@@ -247,65 +259,79 @@ export function AnalyticsPage() {
       : 'ALL';
 
   return (
-    <div className="mx-auto max-w-[1380px] border-x border-dashed border-border/65 bg-background px-5 py-8 sm:px-8">
-      {/* Minimal 2-line Editorial Header */}
-      <header className="mb-8 flex flex-col justify-between gap-3 border-b border-border/75 pb-5 sm:flex-row sm:items-end">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-[28px]">
-            编译器支持与标准演进
-          </h1>
-          <p className="mt-1.5 font-mono text-xs text-muted-foreground">
-            {analytics.archiveDate} 归档 · {analytics.totals.totalPages.toLocaleString()} 页 ·{' '}
-            {analytics.totals.totalFeaturesTracked} 项 C++11–C++26 特性 ·{' '}
-            {analytics.featuredProposals.length} 条 C++20–26 提案
-          </p>
-        </div>
-
-        <Link
-          to={slugToRoute('cpp/compiler_support')}
-          className="inline-flex items-center gap-1 self-start text-xs font-medium text-muted-foreground transition-colors hover:text-foreground sm:self-auto"
+    <div className="mx-auto max-w-[1380px] border-x border-dashed border-border/65 bg-background">
+      {/* Unified Tactile 2-Line Editorial Header wrapped in CanvasUI paper texture */}
+      <header className="relative border-b border-border/75">
+        <Canvas
+          layer="background"
+          preset="paper"
+          roughness={0.2}
+          weave={0.05}
+          folds={0}
+          crumples={0}
+          stains={0}
+          interactive={true}
+          glow={0.09}
+          color={isDark ? '#09090b' : '#ffffff'}
+          shadow={isDark ? '#18181b' : '#e4e4e7'}
+          className="w-full"
         >
-          <span>查看原始支持表</span>
-          <ArrowUpRight className="h-3.5 w-3.5" />
-        </Link>
+          <div className="flex flex-col justify-between gap-3 px-5 py-7 sm:flex-row sm:items-end sm:px-8">
+            <div>
+              <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-[28px]">
+                编译器支持与标准演进
+              </h1>
+              <p className="mt-1.5 font-mono text-xs text-muted-foreground">
+                {analytics.archiveDate} 归档 · {analytics.totals.totalPages.toLocaleString()} 页 ·{' '}
+                {analytics.totals.totalFeaturesTracked} 项 C++11–C++26 特性 ·{' '}
+                {analytics.featuredProposals.length} 条 C++20–26 提案
+              </p>
+            </div>
+
+            <Link
+              to={slugToRoute('cpp/compiler_support')}
+              className="inline-flex items-center gap-1 self-start text-xs font-medium text-muted-foreground transition-colors hover:text-foreground sm:self-auto"
+            >
+              <span>查看原始支持表</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </Canvas>
       </header>
 
-      {/* Single 2-Column Mebius Gallery Row */}
-      <section
-        aria-label="编译器支持与标准演进图表"
-        className="mb-10 grid grid-cols-1 gap-6 xl:grid-cols-2"
-      >
-        {/* Chart 1: Mainstream Compiler Conformance */}
-        <div className="mebius-tray flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1.5 pt-0.5">
-            <span className="text-xs font-medium text-muted-foreground">标准版本</span>
-            <div
-              className="flex flex-wrap items-center gap-1"
-              role="tablist"
-              aria-label="编译器支持标准切换"
-            >
-              {STANDARD_ORDER.map((std) => {
-                const active = compilerStd === std;
-                return (
-                  <button
-                    key={std}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setCompilerStd(std)}
-                    className={cn(
-                      'cursor-pointer rounded-md px-2 py-1 font-mono text-[11px] font-medium transition-colors',
-                      active
-                        ? 'bg-foreground text-background'
-                        : 'text-muted-foreground hover:bg-background/80 hover:text-foreground',
-                    )}
-                  >
-                    {std}
-                  </button>
-                );
-              })}
+      <div className="px-5 py-7 sm:px-8">
+        {/* Single 2-Column Mebius Gallery Row */}
+        <section
+          aria-label="编译器支持与标准演进图表"
+          className="mb-10 grid grid-cols-1 gap-6 xl:grid-cols-2"
+        >
+          {/* Chart 1: Mainstream Compiler Conformance */}
+          <div className="mebius-tray flex flex-col gap-3">
+            <div className="relative z-20 flex items-center justify-between gap-2 px-1.5 pt-0.5">
+              <span className="text-xs font-medium text-muted-foreground">标准版本</span>
+              <div className="flex h-[30px] w-[104px] items-center">
+                <ParticleSelect
+                  className="w-full"
+                  style={
+                    {
+                      minHeight: 30,
+                      '--ps-height': '30px',
+                      '--ps-radius': '8px',
+                      '--ps-font-size': '12px',
+                    } as CSSProperties
+                  }
+                  items={COMPILER_STD_ITEMS}
+                  value={compilerStd}
+                  onChange={(val) => setCompilerStd(val as TrackedStd)}
+                  mode="dither"
+                  particleSize={2}
+                  spread={0.35}
+                  speed={1.3}
+                  swatches
+                  ariaLabel="选择编译器支持标准版本"
+                />
+              </div>
             </div>
-          </div>
 
           <IncomeOverviewChart
             title={`${compilerStd} 编译器支持项数`}
@@ -628,6 +654,7 @@ export function AnalyticsPage() {
           </div>
         </div>
       </section>
+      </div>
     </div>
   );
 }

@@ -32,6 +32,8 @@ export function CommandPalette() {
   const {
     searchOpen,
     setSearchOpen,
+    searchInitialQuery,
+    clearSearchInitialQuery,
     searchIndex,
     ensureSearchIndex,
     glossary,
@@ -51,6 +53,11 @@ export function CommandPalette() {
 
   useEffect(() => {
     if (!searchOpen) return;
+    if (searchInitialQuery) {
+      setQuery(searchInitialQuery);
+      setScope('all');
+      clearSearchInitialQuery();
+    }
     let alive = true;
     if (!searchIndex) {
       setLoading(true);
@@ -68,7 +75,16 @@ export function CommandPalette() {
       alive = false;
       cancelAnimationFrame(id);
     };
-  }, [searchOpen, searchIndex, ensureSearchIndex, scope, glossary, ensureGlossary]);
+  }, [
+    searchOpen,
+    searchInitialQuery,
+    clearSearchInitialQuery,
+    searchIndex,
+    ensureSearchIndex,
+    scope,
+    glossary,
+    ensureGlossary,
+  ]);
 
   useEffect(() => {
     setActiveIdx(0);

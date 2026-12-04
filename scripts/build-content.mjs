@@ -19,6 +19,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import * as cheerio from 'cheerio';
+import { attachGlossaryLinks } from './glossary-links.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const CACHE_DIR = path.join(ROOT, '.cache', 'cppreference');
@@ -870,6 +871,10 @@ async function main() {
 
   // Sort search index cleanly (shorter slugs & core pages first for better prefix hits)
   searchIndex.sort((a, b) => a.s.length - b.s.length || a.s.localeCompare(b.s));
+
+  // Attach verified cppreference doc links to glossary entries
+  const glossaryLinkedCount = attachGlossaryLinks(glossary, searchIndex);
+  console.log(`[build-data] Linked ${glossaryLinkedCount}/${glossary.length} glossary terms to docs`);
 
   // Finalize analytics.json
   for (const [std, count] of Object.entries(sincePageCounts)) {

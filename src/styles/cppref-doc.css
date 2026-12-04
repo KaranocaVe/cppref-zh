@@ -60,16 +60,31 @@
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.28);
 }
 
-/* CanvasUI ParticleSelect seamless monochrome token binding */
+/* CanvasUI ParticleSelect seamless monochrome token binding (exact header alignment) */
 .cui-ps {
-  --ps-bg: var(--background);
+  --ps-bg: color-mix(in srgb, var(--secondary) 55%, var(--background));
   --ps-fg: var(--foreground);
   --ps-muted: var(--muted-foreground);
   --ps-border: var(--border);
   --ps-ring: var(--ring);
-  --ps-radius: 0.5rem;
-  --ps-height: 2rem;
   --ps-font: var(--font-sans);
+  width: 100%;
+  display: block;
+}
+
+.cui-ps .cui-ps-trigger {
+  height: var(--ps-height, 2rem) !important;
+  min-height: var(--ps-height, 2rem) !important;
+  padding: 0 10px !important;
+  border-radius: var(--ps-radius, var(--radius-lg)) !important;
+  font-size: var(--ps-font-size, 0.75rem) !important;
+  line-height: 1 !important;
+  box-shadow: inset 0 0 0 1px var(--border) !important;
+}
+
+.cui-ps .cui-ps-chevron {
+  width: 12px !important;
+  height: 12px !important;
 }
 
 /* ==========================================================================

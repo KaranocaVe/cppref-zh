@@ -27,6 +27,9 @@ interface AppContextValue {
   setStandardFilter: (std: CppStandardFilter) => void;
   searchOpen: boolean;
   setSearchOpen: (open: boolean) => void;
+  searchInitialQuery: string;
+  openSearchWith: (query: string) => void;
+  clearSearchInitialQuery: () => void;
   bookmarks: BookmarkItem[];
   toggleBookmark: (item: Omit<BookmarkItem, 'addedAt'>) => void;
   isBookmarked: (slug: string) => boolean;
@@ -73,6 +76,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   });
   const [searchOpen, setSearchOpen] = useState(false);
+  const [searchInitialQuery, setSearchInitialQuery] = useState('');
+
+  const openSearchWith = useCallback((q: string) => {
+    setSearchInitialQuery(q);
+    setSearchOpen(true);
+  }, []);
+
+  const clearSearchInitialQuery = useCallback(() => {
+    setSearchInitialQuery('');
+  }, []);
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>(() =>
     readJsonStorage<BookmarkItem[]>(STORAGE_BOOKMARKS, []),
   );
@@ -215,6 +228,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setStandardFilter,
       searchOpen,
       setSearchOpen,
+      searchInitialQuery,
+      openSearchWith,
+      clearSearchInitialQuery,
       bookmarks,
       toggleBookmark,
       isBookmarked,

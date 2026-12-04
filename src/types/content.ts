@@ -148,6 +148,7 @@ export interface GlossaryTerm {
   explanation: string;
   usage?: string;
   reference?: string;
+  links?: { label: string; slug: string }[];
 }
 
 export interface HeaderEntry {

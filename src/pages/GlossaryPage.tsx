@@ -1,6 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Check, Copy, Search, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowUpRight, Check, Copy, Search, X } from 'lucide-react';
+import { Canvas } from '@/components/canvasui/Canvas';
+import { HeatmapReveal } from '@/components/canvasui/HeatmapReveal';
+import { ProgressiveBlur } from '@/components/ui/progressive-blur';
 import { useApp } from '@/context/app-context';
+import { slugToRoute } from '@/lib/slug';
 import { cn } from '@/lib/utils';
 import type { GlossaryTerm } from '@/types/content';
 
@@ -95,12 +100,12 @@ function getInitialLetter(en: string): string {
 
 function GlossarySkeleton() {
   return (
-    <div className="mx-auto max-w-[1380px] border-x border-dashed border-border/65 bg-background px-5 py-8 sm:px-8">
-      <div className="mb-5 border-b border-border/75 pb-5">
+    <div className="mx-auto max-w-[1380px] border-x border-dashed border-border/65 bg-background">
+      <div className="border-b border-border/75 px-5 py-7 sm:px-8">
         <div className="h-8 w-52 animate-pulse rounded-md bg-muted" />
         <div className="mt-4 h-9 w-full animate-pulse rounded-lg bg-muted/60" />
       </div>
-      <div className="grid grid-cols-1 gap-x-10 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-10 px-5 py-6 sm:px-8 md:grid-cols-2">
         {Array.from({ length: 10 }).map((_, i) => (
           <div key={i} className="border-b border-border/60 py-4">
             <div className="h-5 w-48 animate-pulse rounded bg-muted" />
@@ -113,16 +118,56 @@ function GlossarySkeleton() {
 }
 
 export function GlossaryPage() {
-  const { glossary, ensureGlossary } = useApp();
+  const { glossary, ensureGlossary, isDark, openSearchWith } = useApp();
 
   const [query, setQuery] = useState('');
   const [tagFilter, setTagFilter] = useState<TagFilter>('all');
   const [activeLetter, setActiveLetter] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [filtering, setFiltering] = useState(false);
+
+  const filterTimerRef = useRef<number | null>(null);
+  const listTopRef = useRef<HTMLDivElement | null>(null);
+
+  const heatmapColors = useMemo(
+    () =>
+      isDark
+        ? ['#09090b', '#18181b', '#27272a', '#2563eb', '#93c5fd']
+        : ['#ffffff', '#f4f4f5', '#e4e4e7', '#60a5fa', '#2563eb'],
+    [isDark],
+  );
 
   useEffect(() => {
     void ensureGlossary();
   }, [ensureGlossary]);
+
+  useEffect(() => {
+    return () => {
+      if (filterTimerRef.current !== null) {
+        window.clearTimeout(filterTimerRef.current);
+      }
+    };
+  }, []);
+
+  const triggerFilterPulse = useCallback(() => {
+    if (filterTimerRef.current !== null) {
+      window.clearTimeout(filterTimerRef.current);
+    }
+    setFiltering(true);
+    filterTimerRef.current = window.setTimeout(() => {
+      setFiltering(false);
+      filterTimerRef.current = null;
+    }, 140);
+  }, []);
+
+  const scrollToListTopIfNeeded = useCallback(() => {
+    const el = listTopRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.top < 104) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, []);
 
   const stats = useMemo(() => {
     const list = glossary ?? [];
@@ -136,7 +181,8 @@ export function GlossaryPage() {
       标准库: list.filter((t) => t.explanation.includes('【标准库】')).length,
       usage: list.filter(hasUsageAdvice).length,
     };
-    return { total: list.length, tagCounts };
+    const linked = list.filter((t) => Boolean(t.links && t.links.length > 0)).length;
+    return { total: list.length, linked, tagCounts };
   }, [glossary]);
 
   const filteredTerms = useMemo(() => {
@@ -187,16 +233,22 @@ export function GlossaryPage() {
 
   const handleLetterClick = (letter: string) => {
     if (!letterCounts[letter]) return;
-    if (activeLetter === letter) {
-      setActiveLetter(null);
-      return;
-    }
-    const el = document.getElementById(`glossary-letter-${letter}`);
-    if (!activeLetter && el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else {
-      setActiveLetter(letter);
-    }
+    triggerFilterPulse();
+    setActiveLetter((prev) => (prev === letter ? null : letter));
+    scrollToListTopIfNeeded();
+  };
+
+  const handleTagFilterClick = (nextTag: TagFilter) => {
+    if (nextTag === tagFilter && activeLetter === null) return;
+    triggerFilterPulse();
+    setTagFilter(nextTag);
+    setActiveLetter(null);
+  };
+
+  const handleClearLetter = () => {
+    if (activeLetter === null) return;
+    triggerFilterPulse();
+    setActiveLetter(null);
   };
 
   const copyTerm = async (term: GlossaryTerm) => {
@@ -217,83 +269,97 @@ export function GlossaryPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1380px] border-x border-dashed border-border/65 bg-background px-5 py-8 sm:px-8">
-      {/* Minimal Editorial Header + Toolbar */}
-      <header className="border-b border-border/75 pb-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-[28px]">
-            中英双语术语词典
-          </h1>
-          <span className="font-mono text-xs text-muted-foreground">
-            {stats.total} 条 · zh.cppreference.com
-          </span>
-        </div>
+    <div className="mx-auto max-w-[1380px] border-x border-dashed border-border/65 bg-background">
+      {/* Unified Tactile Editorial Header wrapped in CanvasUI paper texture */}
+      <header className="relative border-b border-border/75">
+        <Canvas
+          layer="background"
+          preset="paper"
+          roughness={0.2}
+          weave={0.05}
+          folds={0}
+          crumples={0}
+          stains={0}
+          interactive={true}
+          glow={0.09}
+          color={isDark ? '#09090b' : '#ffffff'}
+          shadow={isDark ? '#18181b' : '#e4e4e7'}
+          className="w-full"
+        >
+          <div className="px-5 py-7 sm:px-8">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-[28px]">
+                中英双语术语词典
+              </h1>
+              <span className="font-mono text-xs text-muted-foreground">
+                {stats.total} 条 · {stats.linked} 条直达规范 · zh.cppreference.com
+              </span>
+            </div>
 
-        <div className="mt-4 flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-          {/* Search input */}
-          <div className="relative w-full lg:max-w-sm">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setActiveLetter(null);
-              }}
-              placeholder="搜索英文术语、中文译名或释义（如 declarator、右值）…"
-              className="h-8.5 w-full rounded-lg border border-border/80 bg-background pr-8 pl-8.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-foreground/40 focus:outline-none"
-            />
-            {query && (
-              <button
-                type="button"
-                onClick={() => setQuery('')}
-                aria-label="清空搜索"
-                className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
-
-          {/* Quiet Semantic Filter Pills */}
-          <div className="flex flex-wrap items-center gap-1">
-            {TAG_FILTERS.map((f) => {
-              const active = tagFilter === f.id;
-              const count = stats.tagCounts[f.id];
-              return (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => {
-                    setTagFilter(f.id);
+            <div className="mt-4 flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+              {/* Search input */}
+              <div className="relative w-full lg:max-w-sm">
+                <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  type="text"
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
                     setActiveLetter(null);
                   }}
-                  className={cn(
-                    'inline-flex cursor-pointer items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors',
-                    active
-                      ? 'border-foreground bg-foreground text-background'
-                      : 'border-border/75 bg-background text-muted-foreground hover:border-foreground/30 hover:text-foreground',
-                  )}
-                >
-                  <span>{f.label}</span>
-                  <span className="font-mono text-[10px] opacity-70">{count}</span>
-                </button>
-              );
-            })}
+                  placeholder="搜索英文术语、中文译名或释义（如 declarator、右值）…"
+                  className="h-8.5 w-full rounded-lg border border-border/80 bg-background/95 pr-8 pl-8.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-foreground/40 focus:outline-none"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => setQuery('')}
+                    aria-label="清空搜索"
+                    className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {/* Quiet Semantic Filter Pills */}
+              <div className="flex flex-wrap items-center gap-1">
+                {TAG_FILTERS.map((f) => {
+                  const active = tagFilter === f.id;
+                  const count = stats.tagCounts[f.id];
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => handleTagFilterClick(f.id)}
+                      className={cn(
+                        'inline-flex cursor-pointer items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors',
+                        active
+                          ? 'border-foreground bg-foreground text-background'
+                          : 'border-border/75 bg-background/90 text-muted-foreground hover:border-foreground/30 hover:text-foreground',
+                      )}
+                    >
+                      <span>{f.label}</span>
+                      <span className="font-mono text-[10px] opacity-70">{count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
-        </div>
+        </Canvas>
       </header>
 
-      {/* Clean Sticky A–Z Alphabet Index Strip */}
+      {/* Clean Sticky A–Z Alphabet Index Strip with subtle ProgressiveBlur feather */}
       <nav
         aria-label="术语字母索引"
-        className="sticky top-13 z-20 -mx-5 border-b border-border/60 bg-background/90 px-5 py-2 backdrop-blur-md sm:-mx-8 sm:px-8"
+        className="sticky top-13 z-20 border-b border-border/60 bg-background/90 px-5 py-2 backdrop-blur-md sm:px-8"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-0.5">
             <button
               type="button"
-              onClick={() => setActiveLetter(null)}
+              onClick={handleClearLetter}
               className={cn(
                 'h-6.5 cursor-pointer rounded px-2 text-xs font-medium transition-colors',
                 activeLetter === null
@@ -314,9 +380,6 @@ export function GlossaryPage() {
                   disabled={disabled}
                   title={disabled ? `${letter}（无词条）` : `${letter}（${count} 条）`}
                   onClick={() => handleLetterClick(letter)}
-                  onDoubleClick={() => {
-                    if (!disabled) setActiveLetter((prev) => (prev === letter ? null : letter));
-                  }}
                   className={cn(
                     'flex h-6.5 w-6.5 items-center justify-center rounded font-mono text-xs font-medium transition-colors',
                     disabled && 'cursor-not-allowed text-muted-foreground/25',
@@ -333,12 +396,16 @@ export function GlossaryPage() {
           </div>
 
           <div className="flex items-center gap-2 font-mono text-[11px] text-muted-foreground">
-            <span>{filteredTerms.length} 条</span>
+            <span>
+              {activeLetter
+                ? `${groupedSections.reduce((sum, [, list]) => sum + list.length, 0)} / ${filteredTerms.length} 条`
+                : `${filteredTerms.length} 条`}
+            </span>
             {activeLetter && (
               <button
                 type="button"
-                onClick={() => setActiveLetter(null)}
-                className="inline-flex cursor-pointer items-center gap-1 rounded border border-border/80 bg-secondary/50 px-1.5 py-0.5 text-[11px] text-foreground"
+                onClick={handleClearLetter}
+                className="inline-flex cursor-pointer items-center gap-1 rounded border border-border/80 bg-secondary/50 px-1.5 py-0.5 text-[11px] text-foreground transition-colors hover:border-foreground/30"
               >
                 仅 {activeLetter}
                 <X className="h-3 w-3" />
@@ -346,132 +413,204 @@ export function GlossaryPage() {
             )}
           </div>
         </div>
+
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-full h-5"
+        >
+          <ProgressiveBlur position="top" height="20px" blurLevels={[0.5, 1, 2, 4, 6, 8]} />
+        </div>
       </nav>
 
-      {/* 2-Column Editorial Dictionary Layout */}
-      {groupedSections.length === 0 ? (
-        <div className="mt-8 flex flex-col items-center justify-center rounded-xl border border-dashed border-border/80 px-6 py-16 text-center">
-          <p className="text-sm font-medium text-foreground">未找到匹配的术语条目</p>
-          <button
-            type="button"
-            onClick={() => {
-              setQuery('');
-              setTagFilter('all');
-              setActiveLetter(null);
-            }}
-            className="mt-3 cursor-pointer rounded-md border border-border/80 bg-background px-3 py-1.5 text-xs font-medium text-foreground hover:bg-secondary"
-          >
-            重置筛选
-          </button>
-        </div>
-      ) : (
-        <div className="space-y-9 pt-6">
-          {groupedSections.map(([letter, terms]) => (
-            <section key={letter} id={`glossary-letter-${letter}`} className="scroll-mt-28">
-              {/* Quiet Letter Section Heading */}
-              <div className="mb-1 flex items-center gap-3 border-b border-border/80 pb-2">
-                <button
-                  type="button"
-                  onClick={() => setActiveLetter((prev) => (prev === letter ? null : letter))}
-                  title={activeLetter === letter ? '显示全部字母' : `仅看 ${letter} 开头词条`}
-                  className="cursor-pointer font-mono text-sm font-semibold text-foreground transition-opacity hover:opacity-70"
-                >
-                  {letter}
-                </button>
-                <span className="font-mono text-[11px] text-muted-foreground">
-                  {terms.length} 条
-                </span>
-              </div>
-
-              {/* 2-Column Hairline Dictionary Entries directly on canvas */}
-              <div className="grid grid-cols-1 gap-x-10 md:grid-cols-2">
-                {terms.map((term, idx) => {
-                  const senses = parseSenses(term.explanation);
-                  const isCopied = copiedKey === term.en;
-
-                  return (
-                    <article
-                      key={`${term.en}-${idx}`}
-                      className="group border-b border-border/60 py-4"
+      {/* 2-Column Editorial Dictionary Layout inside CanvasUI HeatmapReveal */}
+      <div ref={listTopRef} className="scroll-mt-28 px-5 pb-10 sm:px-8">
+        <HeatmapReveal
+          loading={filtering}
+          layer="overlay"
+          duration={0.28}
+          contour={0.22}
+          spread={0.3}
+          bleed={12}
+          colors={heatmapColors}
+        >
+          {groupedSections.length === 0 ? (
+            <div className="mt-8 flex flex-col items-center justify-center rounded-xl border border-dashed border-border/80 px-6 py-16 text-center">
+              <p className="text-sm font-medium text-foreground">未找到匹配的术语条目</p>
+              <button
+                type="button"
+                onClick={() => {
+                  triggerFilterPulse();
+                  setQuery('');
+                  setTagFilter('all');
+                  setActiveLetter(null);
+                }}
+                className="mt-3 cursor-pointer rounded-md border border-border/80 bg-background px-3 py-1.5 text-xs font-medium text-foreground hover:bg-secondary"
+              >
+                重置筛选
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-9 pt-6">
+              {groupedSections.map(([letter, terms]) => (
+                <section key={letter} id={`glossary-letter-${letter}`} className="scroll-mt-28">
+                  {/* Quiet Letter Section Heading */}
+                  <div className="mb-1 flex items-center gap-3 border-b border-border/80 pb-2">
+                    <button
+                      type="button"
+                      onClick={() => handleLetterClick(letter)}
+                      title={activeLetter === letter ? '显示全部字母' : `仅看 ${letter} 开头词条`}
+                      className="cursor-pointer font-mono text-sm font-semibold text-foreground transition-opacity hover:opacity-70"
                     >
-                      {/* First line: Monospace English term + Chinese translation + hover copy */}
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0 leading-snug">
-                          <span className="break-words font-mono text-[14px] font-semibold tracking-tight text-foreground">
-                            {term.en}
-                          </span>
-                          <span className="mx-2 text-muted-foreground/50">—</span>
-                          <span className="text-[14px] font-medium text-primary">{term.zh}</span>
-                        </div>
+                      {letter}
+                    </button>
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      {terms.length} 条
+                    </span>
+                  </div>
 
-                        <button
-                          type="button"
-                          onClick={() => void copyTerm(term)}
-                          title="复制双语对照"
-                          aria-label={`复制 ${term.en}`}
-                          className={cn(
-                            'mt-0.5 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded border transition-all',
-                            isCopied
-                              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 opacity-100 dark:text-emerald-400'
-                              : 'border-border/75 bg-background text-muted-foreground opacity-0 group-hover:opacity-100 hover:border-foreground/30 hover:text-foreground focus-visible:opacity-100',
-                          )}
+                  {/* 2-Column Hairline Dictionary Entries directly on canvas */}
+                  <div className="grid grid-cols-1 gap-x-10 md:grid-cols-2">
+                    {terms.map((term, idx) => {
+                      const senses = parseSenses(term.explanation);
+                      const isCopied = copiedKey === term.en;
+                      const links = term.links ?? [];
+                      const primaryLink = links[0];
+
+                      return (
+                        <article
+                          key={`${term.en}-${idx}`}
+                          className="group border-b border-border/60 py-4"
                         >
-                          {isCopied ? (
-                            <Check className="h-3 w-3" />
-                          ) : (
-                            <Copy className="h-3 w-3" />
-                          )}
-                        </button>
-                      </div>
-
-                      {/* Structured 【文法】/【语义】/【类型】 rows */}
-                      {senses.length > 0 && (
-                        <div className="mt-2 space-y-1.5">
-                          {senses.map((sense, sIdx) => (
-                            <div
-                              key={sIdx}
-                              className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground"
-                            >
-                              {sense.tag && (
-                                <span
-                                  className={cn(
-                                    'mt-0.5 shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-medium leading-none',
-                                    tagBadgeStyle(sense.tag),
-                                  )}
+                          {/* First line: Monospace English term + Chinese translation + hover copy */}
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0 leading-snug">
+                              {primaryLink ? (
+                                <Link
+                                  to={slugToRoute(primaryLink.slug)}
+                                  title={`查看规范页：${primaryLink.label}`}
+                                  className="group/title inline decoration-foreground/35 underline-offset-4 hover:underline"
                                 >
-                                  {sense.tag}
-                                </span>
+                                  <span className="break-words font-mono text-[14px] font-semibold tracking-tight text-foreground transition-colors group-hover/title:text-primary">
+                                    {term.en}
+                                  </span>
+                                  <span className="mx-2 text-muted-foreground/50">—</span>
+                                  <span className="text-[14px] font-medium text-primary">
+                                    {term.zh}
+                                  </span>
+                                </Link>
+                              ) : (
+                                <>
+                                  <span className="break-words font-mono text-[14px] font-semibold tracking-tight text-foreground">
+                                    {term.en}
+                                  </span>
+                                  <span className="mx-2 text-muted-foreground/50">—</span>
+                                  <span className="text-[14px] font-medium text-primary">
+                                    {term.zh}
+                                  </span>
+                                </>
                               )}
-                              <p className="min-w-0 flex-1 text-foreground/80">{sense.body}</p>
                             </div>
-                          ))}
-                        </div>
-                      )}
 
-                      {/* Optional usage note & ISO section ref */}
-                      {(term.usage || term.reference) && (
-                        <div className="mt-2 space-y-1">
-                          {term.usage && (
-                            <p className="border-l-2 border-amber-500/50 pl-2.5 text-xs leading-relaxed text-muted-foreground">
-                              <span className="font-medium text-foreground">建议：</span>
-                              {term.usage}
-                            </p>
+                            <button
+                              type="button"
+                              onClick={() => void copyTerm(term)}
+                              title="复制双语对照"
+                              aria-label={`复制 ${term.en}`}
+                              className={cn(
+                                'mt-0.5 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded border transition-all',
+                                isCopied
+                                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 opacity-100 dark:text-emerald-400'
+                                  : 'border-border/75 bg-background text-muted-foreground opacity-0 group-hover:opacity-100 hover:border-foreground/30 hover:text-foreground focus-visible:opacity-100',
+                              )}
+                            >
+                              {isCopied ? (
+                                <Check className="h-3 w-3" />
+                              ) : (
+                                <Copy className="h-3 w-3" />
+                              )}
+                            </button>
+                          </div>
+
+                          {/* Structured 【文法】/【语义】/【类型】 rows */}
+                          {senses.length > 0 && (
+                            <div className="mt-2 space-y-1.5">
+                              {senses.map((sense, sIdx) => (
+                                <div
+                                  key={sIdx}
+                                  className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground"
+                                >
+                                  {sense.tag && (
+                                    <span
+                                      className={cn(
+                                        'mt-0.5 shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-medium leading-none',
+                                        tagBadgeStyle(sense.tag),
+                                      )}
+                                    >
+                                      {sense.tag}
+                                    </span>
+                                  )}
+                                  <p className="min-w-0 flex-1 text-foreground/80">{sense.body}</p>
+                                </div>
+                              ))}
+                            </div>
                           )}
-                          {term.reference && (
-                            <p className="font-mono text-[11px] text-muted-foreground/80">
-                              ISO {term.reference}
-                            </p>
+
+                          {/* Optional usage note & ISO section ref */}
+                          {(term.usage || term.reference) && (
+                            <div className="mt-2 space-y-1">
+                              {term.usage && (
+                                <p className="border-l-2 border-amber-500/50 pl-2.5 text-xs leading-relaxed text-muted-foreground">
+                                  <span className="font-medium text-foreground">建议：</span>
+                                  {term.usage}
+                                </p>
+                              )}
+                              {term.reference && (
+                                <p className="font-mono text-[11px] text-muted-foreground/80">
+                                  ISO {term.reference}
+                                </p>
+                              )}
+                            </div>
                           )}
-                        </div>
-                      )}
-                    </article>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
-        </div>
-      )}
+
+                          {/* Direct Chinese cppreference Spec Links + Universal Search Action */}
+                          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                            {links.map((link) => (
+                              <Link
+                                key={`${link.slug}-${link.label}`}
+                                to={slugToRoute(link.slug)}
+                                title={`前往规范页：${link.label}`}
+                                className="inline-flex max-w-full items-center gap-1 rounded border border-border/80 bg-secondary/40 px-2 py-0.5 font-mono text-[11px] text-foreground transition-colors hover:border-foreground/35 hover:bg-secondary"
+                              >
+                                <span className="truncate">{link.label}</span>
+                                <ArrowUpRight className="h-3 w-3 shrink-0 text-muted-foreground" />
+                              </Link>
+                            ))}
+
+                            <button
+                              type="button"
+                              onClick={() => openSearchWith(term.en || term.zh)}
+                              title={`在全站文档中检索「${term.en || term.zh}」`}
+                              className={cn(
+                                'inline-flex cursor-pointer items-center gap-0.5 rounded border px-1.5 py-0.5 text-[11px] transition-colors',
+                                links.length > 0
+                                  ? 'border-transparent text-muted-foreground/85 hover:border-border/80 hover:bg-secondary/50 hover:text-foreground'
+                                  : 'border-border/70 bg-background/80 text-muted-foreground hover:border-foreground/30 hover:bg-secondary/50 hover:text-foreground',
+                              )}
+                            >
+                              <span>检索</span>
+                              <ArrowUpRight className="h-3 w-3 shrink-0 opacity-75" />
+                            </button>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
+            </div>
+          )}
+        </HeatmapReveal>
+      </div>
     </div>
   );
 }
