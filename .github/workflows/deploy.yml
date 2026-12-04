@@ -36,6 +36,7 @@ jobs:
     env:
       CPPREF_ARCHIVE_URL: ${{ github.event.inputs.archive_url || 'https://github.com/myfreeer/cppreference2mshelp/releases/download/2026.05/html-book-20260502.tar.xz' }}
       CPPREF_ARCHIVE_DATE: ${{ github.event.inputs.archive_date || '2026-05-02' }}
+      HAS_CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
 
     steps:
       - name: Checkout repository
@@ -43,8 +44,6 @@ jobs:
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
-        with:
-          version: 12
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -80,8 +79,6 @@ jobs:
 
       - name: Deploy to Cloudflare Workers Static Assets
         if: github.event_name != 'pull_request' && env.HAS_CF_TOKEN == 'true'
-        env:
-          HAS_CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -90,7 +87,5 @@ jobs:
 
       - name: Deployment secret notice
         if: github.event_name != 'pull_request' && env.HAS_CF_TOKEN != 'true'
-        env:
-          HAS_CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
         run: |
           echo "::notice title=Cloudflare Secrets Required::Build succeeded cleanly! Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in GitHub Repository Settings -> Secrets and variables -> Actions, then re-run this workflow to publish to Cloudflare."
