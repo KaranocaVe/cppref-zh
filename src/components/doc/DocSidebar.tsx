@@ -127,15 +127,14 @@ export function formatNavLabel(label: string): string {
   for (let c = candidates.length - 1; c >= 0; c--) {
     const prefix = candidates[c];
     const parts = splitAtTopLevel(trimmed, prefix);
-    if (
-      parts.length > 2 &&
-      parts[0] === '' &&
-      parts.slice(1).every((p) => p.trim().length > 0)
-    ) {
-      return `${prefix}${parts
+    if (parts.length > 2 && parts[0] === '') {
+      const cleaned = parts
         .slice(1)
-        .map((p) => p.trim())
-        .join(' / ')}`;
+        .map((p) => p.replace(/^\s*\/\s*|\s*\/\s*$/g, '').trim())
+        .filter((p) => p.length > 0);
+      if (cleaned.length > 1) {
+        return `${prefix}${cleaned.join(' / ')}`;
+      }
     }
   }
 

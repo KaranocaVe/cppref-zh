@@ -13,13 +13,14 @@
   --surface-soft: #1f1f25;
   --surface-subdued: #2a2a33;
   --surface-loud: #f4f4f5;
-  --surface-muted: #222229;
-  --surface-popup: #09090b;
+  --surface-normal: #a1a1aa;
   --fg-loud: #f4f4f5;
   --fg-normal: #a1a1aa;
   --fg-soft: #71717a;
   --fg-disable: #3f3f46;
   --fg-white: #ffffff;
+  --surface-muted: #222229;
+  --surface-popup: #09090b;
   --border-soft: #23232a;
   --border-sub: #2e2e37;
   --border-white: #111114;
@@ -92,46 +93,46 @@
    ========================================================================== */
 .cppref-article {
   color: var(--foreground);
-  font-size: 0.96rem;
-  line-height: 1.78;
+  font-size: 0.945rem;
+  line-height: 1.76;
   overflow-wrap: break-word;
   word-break: normal;
 }
 
 .cppref-article > p,
 .cppref-article p {
-  margin-top: 0.75rem;
-  margin-bottom: 0.75rem;
+  margin-top: 0.7rem;
+  margin-bottom: 0.7rem;
 }
 
 .cppref-article h2,
 .cppref-article h3,
 .cppref-article h4 {
-  scroll-margin-top: 5.5rem;
-  font-weight: 700;
+  scroll-margin-top: 5.25rem;
+  font-weight: 650;
   letter-spacing: -0.015em;
   color: var(--foreground);
 }
 
 .cppref-article h2 {
-  font-size: 1.38rem;
-  margin-top: 2.4rem;
+  font-size: 1.32rem;
+  margin-top: 2.35rem;
   margin-bottom: 0.9rem;
   padding-bottom: 0.45rem;
   border-bottom: 1px solid var(--border);
 }
 
 .cppref-article h3 {
-  font-size: 1.15rem;
-  margin-top: 1.9rem;
-  margin-bottom: 0.7rem;
+  font-size: 1.1rem;
+  margin-top: 1.85rem;
+  margin-bottom: 0.65rem;
   padding: 0;
 }
 
 .cppref-article h4 {
-  font-size: 1rem;
+  font-size: 0.96rem;
   margin-top: 1.35rem;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.45rem;
 }
 
 .cppref-article a {
@@ -152,7 +153,7 @@
 
 .cppref-article ul,
 .cppref-article ol {
-  margin: 0.75rem 0;
+  margin: 0.7rem 0;
   padding-left: 1.5rem;
 }
 
@@ -165,8 +166,8 @@
 }
 
 .cppref-article li {
-  margin-top: 0.35rem;
-  margin-bottom: 0.35rem;
+  margin-top: 0.32rem;
+  margin-bottom: 0.32rem;
 }
 
 .cppref-article dl {
@@ -189,31 +190,34 @@
 .cppref-article .t-c,
 .cppref-article .t-lc {
   font-family: var(--font-mono);
-  font-size: 0.87em;
+  font-size: 0.86em;
 }
 
 .cppref-article :not(pre) > code,
 .cppref-article tt,
 .cppref-article .t-lc {
-  background: var(--secondary);
+  background: color-mix(in srgb, var(--secondary) 85%, transparent);
   color: var(--foreground);
-  padding: 0.12em 0.4em;
-  border-radius: 0.35rem;
+  padding: 0.09em 0.36em;
+  border-radius: 0.32rem;
   border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
 }
 
 .cppref-article .t-c {
-  background: var(--secondary);
-  padding: 0.1em 0.38em;
-  border-radius: 0.35rem;
-  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  background: color-mix(in srgb, var(--secondary) 85%, transparent);
+  padding: 0.08em 0.36em;
+  border-radius: 0.32rem;
+  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
   display: inline;
 }
 
 .cppref-article .t-c > code,
 .cppref-article td .t-c > code,
 .cppref-article .t-dcl .mw-highlight,
-.cppref-article .t-dcl code {
+.cppref-article .t-dcl code,
+.cppref-article .t-sdsc code,
+.cppref-article .t-mark-rev code,
+.cppref-article .t-mark code {
   background: transparent !important;
   border: none !important;
   padding: 0 !important;
@@ -222,71 +226,119 @@
 .cppref-article .t-spar {
   font-style: italic;
   font-family: var(--font-mono);
-  color: color-mix(in srgb, var(--primary) 85%, var(--foreground));
+  font-size: 0.92em;
+  color: color-mix(in srgb, var(--primary) 82%, var(--foreground));
 }
 
 /* ==========================================================================
-   Declaration Signature Tables (.t-dcl-begin)
+   Scrollable Table Shell (.cppref-table-wrap)
    ========================================================================== */
 .cppref-article .cppref-table-wrap {
   width: 100%;
   overflow-x: auto;
   margin: 1.15rem 0;
-  border-radius: 0.85rem;
+  border-radius: 0.8rem;
   border: 1px solid var(--border);
   background: var(--card);
   box-shadow: 0 1px 2px rgb(15 23 42 / 0.03);
 }
 
+.cppref-article .cppref-table-wrap--rev {
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0.65rem;
+  margin: 0.9rem 0;
+}
+
+/* ==========================================================================
+   Declaration Signature Tables (.t-dcl-begin & normalized tbody.t-dcl-rev)
+   ========================================================================== */
 .cppref-article table.t-dcl-begin {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.88rem;
+  font-size: 0.86rem;
 }
 
 .cppref-article table.t-dcl-begin td {
-  padding: 0.55rem 0.9rem;
+  padding: 0.6rem 0.95rem;
   vertical-align: top;
 }
 
 .cppref-article table.t-dcl-begin > tbody > tr.t-dsc-header > td,
-.cppref-article table.t-dcl-begin > tr.t-dsc-header > td {
-  background: var(--muted);
+.cppref-article table.t-dcl-begin > tbody > tr.t-dcl-header > td {
+  background: color-mix(in srgb, var(--muted) 72%, transparent);
   color: var(--muted-foreground);
-  font-size: 0.83rem;
-  padding: 0.5rem 0.95rem;
+  font-size: 0.81rem;
+  padding: 0.48rem 0.95rem;
   border-bottom: 1px solid var(--border);
 }
 
-.cppref-article table.t-dcl-begin > tbody > tr.t-dcl > td:first-child,
-.cppref-article table.t-dcl-begin > tbody > tr.t-dcl-h > td:first-child {
-  font-family: var(--font-mono);
-  line-height: 1.58;
-  width: 100%;
+.cppref-article table.t-dcl-begin > tbody > tr.t-dcl-h > td {
+  background: color-mix(in srgb, var(--muted) 58%, transparent);
+  color: var(--foreground);
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0.48rem 0.95rem;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
 }
 
-.cppref-article table.t-dcl-begin > tbody > tr.t-dcl > td:nth-child(2) {
+.cppref-article table.t-dcl-begin > tbody:first-child > tr.t-dcl-h:first-child > td {
+  border-top: none;
+}
+
+/* Semantic column roles tagged by DocArticleBody */
+.cppref-article table.t-dcl-begin td.cppref-dcl-code-cell {
+  font-family: var(--font-mono);
+  line-height: 1.56;
+  padding: 0.62rem 0.95rem;
+}
+
+.cppref-article table.t-dcl-begin td.cppref-dcl-num-cell {
+  width: 1%;
   white-space: nowrap;
   color: var(--muted-foreground);
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.77rem;
   text-align: center;
-  padding-left: 0.5rem;
-  padding-right: 0.5rem;
+  vertical-align: middle;
+  padding: 0.5rem 0.65rem;
 }
 
-.cppref-article table.t-dcl-begin > tbody > tr.t-dcl > td:nth-child(3) {
+.cppref-article table.t-dcl-begin td.cppref-dcl-note-cell {
+  width: 1%;
   white-space: nowrap;
   text-align: right;
-  font-size: 0.78rem;
+  vertical-align: middle;
+  font-size: 0.75rem;
+  line-height: 1.65;
+  padding: 0.5rem 0.95rem 0.5rem 0.35rem;
 }
 
-.cppref-article table.t-dcl-begin tr.t-dcl + tr.t-dcl td {
-  border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+.cppref-article table.t-dcl-begin td.cppref-dcl-note-cell .t-mark-rev,
+.cppref-article table.t-dcl-begin td.cppref-dcl-note-cell .t-mark {
+  margin-left: 0;
 }
 
-.cppref-article table.t-dcl-begin tr.t-dcl-sep td {
-  padding: 0;
+/* Solid hairline dividers between distinct overloads */
+.cppref-article table.t-dcl-begin > tbody:not(.t-dcl-rev) > tr.t-dcl + tr.t-dcl > td,
+.cppref-article table.t-dcl-begin > tbody + tbody > tr:first-child > td {
+  border-top: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
+}
+
+/* Dashed subtle divider between version revisions of the same overload */
+.cppref-article table.t-dcl-begin > tbody.t-dcl-rev > tr.t-dcl + tr.t-dcl > td {
+  border-top: 1px dashed color-mix(in srgb, var(--border) 68%, transparent);
+}
+
+/* Quiet left rail on multi-version overload groups */
+.cppref-article table.t-dcl-begin > tbody.t-dcl-rev > tr.t-dcl > td.cppref-dcl-code-cell {
+  border-left: 2px solid color-mix(in srgb, var(--primary) 38%, transparent);
+}
+
+.cppref-article table.t-dcl-begin tr.t-dcl-sep > td {
+  padding: 0 !important;
   height: 1px;
   background: var(--border);
 }
@@ -300,9 +352,97 @@
   box-shadow: none !important;
 }
 
-.cppref-article .t-dcl-h {
-  background: color-mix(in srgb, var(--muted) 60%, transparent);
+/* ==========================================================================
+   Core Language Syntax Grammar Tables (.t-sdsc-begin)
+   ========================================================================== */
+.cppref-article table.t-sdsc-begin {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.cppref-article table.t-sdsc-begin td.t-sdsc-sep {
+  padding: 0 !important;
+  height: 1px;
+  background: color-mix(in srgb, var(--border) 80%, transparent);
+}
+
+.cppref-article table.t-sdsc-begin tr:first-child > td.t-sdsc-sep,
+.cppref-article table.t-sdsc-begin tr:last-child > td.t-sdsc-sep {
+  display: none;
+}
+
+.cppref-article table.t-sdsc-begin tr.t-sdsc > td {
+  padding: 0.65rem 0.95rem;
+  vertical-align: middle;
+}
+
+.cppref-article table.t-sdsc-begin tr.t-sdsc > td:first-child {
+  line-height: 1.72;
+}
+
+.cppref-article table.t-sdsc-begin tr.t-sdsc > td:first-child code > b,
+.cppref-article table.t-sdsc-begin tr.t-sdsc > td:first-child b {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--foreground);
+}
+
+.cppref-article table.t-sdsc-begin tr.t-sdsc > td:nth-child(2) {
+  width: 1%;
+  white-space: nowrap;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.77rem;
+  color: var(--muted-foreground);
+  padding: 0.5rem 0.65rem;
+}
+
+.cppref-article table.t-sdsc-begin tr.t-sdsc > td:nth-child(3) {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+  font-size: 0.75rem;
+  padding: 0.5rem 0.95rem 0.5rem 0.35rem;
+}
+
+.cppref-article table.t-sdsc-begin tr.t-sdsc > td.t-sdsc-nopad {
+  padding-left: 0.25rem;
+  padding-right: 0.25rem;
+}
+
+/* ==========================================================================
+   Possible / Equivalent Implementation Tables (.eq-fun-cpp-table)
+   ========================================================================== */
+.cppref-article table.eq-fun-cpp-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.cppref-article table.eq-fun-cpp-table th {
+  background: color-mix(in srgb, var(--muted) 72%, transparent);
+  color: var(--foreground);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
   font-weight: 600;
+  text-align: left;
+  padding: 0.52rem 0.95rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.cppref-article table.eq-fun-cpp-table tr + tr > th {
+  border-top: 1px solid var(--border);
+}
+
+.cppref-article table.eq-fun-cpp-table td {
+  padding: 0;
+  vertical-align: top;
+}
+
+.cppref-article table.eq-fun-cpp-table .cppref-code-shell {
+  margin: 0;
+  border: none;
+  border-radius: 0;
 }
 
 /* ==========================================================================
@@ -311,61 +451,88 @@
 .cppref-article table.t-dsc-begin {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.91rem;
+  font-size: 0.9rem;
 }
 
 .cppref-article table.t-dsc-begin td {
-  padding: 0.55rem 0.9rem;
+  padding: 0.55rem 0.95rem;
   vertical-align: top;
-  border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
 }
 
-.cppref-article table.t-dsc-begin tr:first-child td {
+.cppref-article table.t-dsc-begin > tbody > tr:first-child > td {
   border-top: none;
 }
 
-.cppref-article table.t-dsc-begin tr.t-dsc-hitem td,
-.cppref-article table.t-dsc-begin tr.t-dsc-h td {
-  background: var(--muted);
-  color: var(--foreground);
-  font-weight: 600;
-  font-size: 0.84rem;
-  padding: 0.45rem 0.9rem;
+.cppref-article table.t-dsc-begin tr.t-dsc-header > td {
+  background: color-mix(in srgb, var(--muted) 72%, transparent);
+  color: var(--muted-foreground);
+  font-size: 0.81rem;
+  padding: 0.45rem 0.95rem;
   border-bottom: 1px solid var(--border);
 }
 
-.cppref-article table.t-dsc-begin tr.t-dsc:hover td {
-  background: color-mix(in srgb, var(--accent) 45%, transparent);
+.cppref-article table.t-dsc-begin tr.t-dsc-hitem > td,
+.cppref-article table.t-dsc-begin tr.t-dsc-h > td {
+  background: color-mix(in srgb, var(--muted) 56%, transparent);
+  color: var(--foreground);
+  font-weight: 600;
+  font-size: 0.83rem;
+  padding: 0.46rem 0.95rem;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+}
+
+.cppref-article table.t-dsc-begin tr.t-dsc:hover > td {
+  background: color-mix(in srgb, var(--accent) 42%, transparent);
 }
 
 .cppref-article table.t-dsc-begin > tbody > tr.t-dsc > td:first-child {
-  min-width: 11rem;
-  width: 32%;
+  min-width: 12rem;
+  width: 34%;
   font-family: var(--font-mono);
-  font-size: 0.84rem;
+  font-size: 0.835rem;
 }
 
 .cppref-article .t-dsc-member-div {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.3rem 0.55rem;
   flex-wrap: wrap;
+}
+
+.cppref-article .t-dsc-member-div > div:nth-child(2) .t-mark-rev,
+.cppref-article .t-dsc-member-div > div:nth-child(2) .t-mark {
+  margin-left: 0;
 }
 
 .cppref-article .t-dsc-small {
   color: var(--muted-foreground);
   font-weight: 400;
+  font-size: 0.86em;
+}
+
+.cppref-article .t-dsc-named-req-div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.cppref-article .t-dsc-named-req-div > div:first-child {
+  font-style: italic;
+  font-weight: 600;
 }
 
 .cppref-article .t-lines {
   display: inline-flex;
   flex-direction: column;
-  gap: 0.15rem;
+  gap: 0.16rem;
 }
 
 /* ==========================================================================
-   Parameter Lists (.t-par-begin) & Numbered Complexity Notes (.t-li1)
+   Parameter Lists (.t-par-begin) & Type Requirements (.t-par-req)
    ========================================================================== */
 .cppref-article table.t-par-begin {
   width: 100%;
@@ -373,7 +540,7 @@
 }
 
 .cppref-article table.t-par-begin > tbody > tr.t-par > td {
-  padding: 0.6rem 0.85rem;
+  padding: 0.58rem 0.85rem;
   vertical-align: top;
   border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
 }
@@ -385,6 +552,7 @@
 .cppref-article table.t-par-begin > tbody > tr.t-par > td:first-child {
   font-family: var(--font-mono);
   font-weight: 600;
+  font-size: 0.86rem;
   color: var(--primary);
   white-space: nowrap;
   width: 1%;
@@ -402,37 +570,102 @@
   word-break: break-word;
 }
 
+.cppref-article table.t-par-begin > tbody > tr.t-par-hitem > td {
+  background: color-mix(in srgb, var(--muted) 56%, transparent);
+  color: var(--foreground);
+  font-size: 0.81rem;
+  font-weight: 600;
+  padding: 0.45rem 0.85rem;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+}
+
+.cppref-article table.t-par-begin > tbody > tr.t-par-req > td {
+  padding: 0.48rem 0.95rem;
+  font-size: 0.9rem;
+  border-top: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+}
+
+.cppref-article table.t-par-begin > tbody > tr.t-par-hitem + tr.t-par-req > td {
+  border-top: none;
+}
+
+.cppref-article .t-par-req .spacer {
+  display: inline-block;
+  width: 0.45rem;
+}
+
+/* ==========================================================================
+   Numbered Overload Explanations (.t-li1, .t-li2, .t-li3)
+   ========================================================================== */
 .cppref-article .t-li1,
-.cppref-article .t-li2 {
+.cppref-article .t-li2,
+.cppref-article .t-li3 {
   position: relative;
-  padding-left: 2.35rem;
   margin: 0.5rem 0;
+}
+
+.cppref-article .t-li1 {
+  padding-left: 3.35rem;
+}
+
+.cppref-article .t-li2 {
+  padding-left: 5.1rem;
+}
+
+.cppref-article .t-li3 {
+  padding-left: 6.75rem;
 }
 
 .cppref-article .t-li {
   position: absolute;
   left: 0;
-  top: 0.05rem;
+  top: 0.08rem;
+  width: 2.8rem;
+  text-align: right;
   font-family: var(--font-mono);
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 600;
   color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.cppref-article .t-li2 > .t-li {
+  left: 1.75rem;
+}
+
+.cppref-article .t-li3 > .t-li {
+  left: 3.4rem;
 }
 
 /* ==========================================================================
-   Version Revision Tables (.t-rev-begin, .t-rev-inl)
+   Version Revision Tables (.t-rev-begin, .t-rev-inl) — Zero Double Borders
    ========================================================================== */
 .cppref-article table.t-rev-begin {
   width: 100%;
-  border-collapse: collapse;
-  margin: 0.75rem 0;
-  border-left: 3px solid color-mix(in srgb, var(--primary) 55%, transparent);
-  background: color-mix(in srgb, var(--muted) 35%, transparent);
-  border-radius: 0 0.65rem 0.65rem 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-left: 3px solid color-mix(in srgb, var(--primary) 60%, transparent);
+  background: color-mix(in srgb, var(--muted) 34%, transparent);
+  border-radius: 0.65rem;
+  overflow: hidden;
+}
+
+.cppref-article td table.t-rev-begin {
+  margin: 0.5rem 0;
+}
+
+.cppref-article table.t-rev-begin.t-rev-begin-noborder {
+  border: none;
+  border-left: 2px solid color-mix(in srgb, var(--border) 90%, transparent);
+  background: transparent;
+  border-radius: 0;
 }
 
 .cppref-article table.t-rev-begin > tbody > tr.t-rev > td {
-  padding: 0.55rem 0.85rem;
+  padding: 0.58rem 0.88rem;
   vertical-align: top;
   white-space: normal;
   color: var(--foreground);
@@ -440,97 +673,139 @@
   font-weight: 400;
 }
 
+.cppref-article table.t-rev-begin > tbody > tr.t-rev > td > p:first-child,
+.cppref-article table.t-rev-begin > tbody > tr.t-rev > td > ul:first-child {
+  margin-top: 0;
+}
+
+.cppref-article table.t-rev-begin > tbody > tr.t-rev > td > p:last-child,
+.cppref-article table.t-rev-begin > tbody > tr.t-rev > td > ul:last-child {
+  margin-bottom: 0;
+}
+
 .cppref-article table.t-rev-begin > tbody > tr.t-rev + tr.t-rev > td {
-  border-top: 1px dashed var(--border);
+  border-top: 1px dashed color-mix(in srgb, var(--border) 85%, transparent);
 }
 
 .cppref-article table.t-rev-begin > tbody > tr.t-rev > td:last-child {
   white-space: nowrap;
   text-align: right;
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   width: 1%;
 }
 
 .cppref-article .t-rev-inl {
   display: inline;
-  padding: 0.05rem 0.25rem;
-  border-radius: 0.35rem;
-  background: color-mix(in srgb, var(--accent) 55%, transparent);
+  padding: 0.08em 0.36em;
+  margin: 0 0.12em;
+  border-radius: 0.375rem;
+  border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+  background: color-mix(in srgb, var(--secondary) 45%, transparent);
+}
+
+.cppref-article .t-rev-inl.t-rev-inl-noborder {
+  border: none;
+  background: transparent;
+  padding: 0;
 }
 
 /* ==========================================================================
-   Standard Version Pill Badges (.t-mark-rev, .t-mark)
+   Standard Version Pill Badges (.t-mark-rev, .t-mark) — C++ & C Standards
    ========================================================================== */
 .cppref-article .t-mark,
 .cppref-article .t-mark-rev {
   display: inline-flex;
   align-items: center;
   font-family: var(--font-mono);
-  font-size: 0.72rem;
-  font-weight: 600;
+  font-size: 0.69rem;
+  font-weight: 500;
   line-height: 1.35;
-  padding: 0.08rem 0.42rem;
+  padding: 0.05rem 0.38rem;
   border-radius: 9999px;
   vertical-align: baseline;
   margin-left: 0.25rem;
   white-space: nowrap;
-  background: var(--secondary);
+  background: color-mix(in srgb, var(--secondary) 85%, transparent);
   color: var(--muted-foreground);
   border: 1px solid var(--border);
 }
 
-.cppref-article .t-since-cxx11.t-mark-rev {
-  background: rgb(14 165 233 / 0.12);
-  color: #0369a1;
-  border-color: rgb(14 165 233 / 0.28);
+/* Keep generic "(可选)" / "(公开成员函数)" marks quieter than version pills */
+.cppref-article .t-mark:not(.t-mark-rev) {
+  font-size: 0.68rem;
+  background: color-mix(in srgb, var(--secondary) 55%, transparent);
+  border-color: color-mix(in srgb, var(--border) 75%, transparent);
 }
-.dark .cppref-article .t-since-cxx11.t-mark-rev {
+
+.cppref-article .t-since-cxx11.t-mark-rev,
+.cppref-article .t-since-c99.t-mark-rev {
+  background: rgb(14 165 233 / 0.11);
+  color: #0369a1;
+  border-color: rgb(14 165 233 / 0.26);
+}
+.dark .cppref-article .t-since-cxx11.t-mark-rev,
+.dark .cppref-article .t-since-c99.t-mark-rev {
   color: #7dd3fc;
 }
 
 .cppref-article .t-since-cxx14.t-mark-rev {
-  background: rgb(6 182 212 / 0.12);
+  background: rgb(6 182 212 / 0.11);
   color: #0e7490;
-  border-color: rgb(6 182 212 / 0.28);
+  border-color: rgb(6 182 212 / 0.26);
 }
 .dark .cppref-article .t-since-cxx14.t-mark-rev {
   color: #67e8f9;
 }
 
-.cppref-article .t-since-cxx17.t-mark-rev {
-  background: rgb(20 184 166 / 0.12);
+.cppref-article .t-since-cxx17.t-mark-rev,
+.cppref-article .t-since-c11.t-mark-rev {
+  background: rgb(20 184 166 / 0.11);
   color: #0f766e;
-  border-color: rgb(20 184 166 / 0.28);
+  border-color: rgb(20 184 166 / 0.26);
 }
-.dark .cppref-article .t-since-cxx17.t-mark-rev {
+.dark .cppref-article .t-since-cxx17.t-mark-rev,
+.dark .cppref-article .t-since-c11.t-mark-rev {
   color: #5eead4;
 }
 
-.cppref-article .t-since-cxx20.t-mark-rev {
-  background: rgb(99 102 241 / 0.12);
+.cppref-article .t-since-cxx20.t-mark-rev,
+.cppref-article .t-since-c17.t-mark-rev {
+  background: rgb(99 102 241 / 0.11);
   color: #4338ca;
-  border-color: rgb(99 102 241 / 0.3);
+  border-color: rgb(99 102 241 / 0.28);
 }
-.dark .cppref-article .t-since-cxx20.t-mark-rev {
+.dark .cppref-article .t-since-cxx20.t-mark-rev,
+.dark .cppref-article .t-since-c17.t-mark-rev {
   color: #a5b4fc;
 }
 
-.cppref-article .t-since-cxx23.t-mark-rev {
-  background: rgb(16 185 129 / 0.13);
+.cppref-article .t-since-cxx23.t-mark-rev,
+.cppref-article .t-since-c23.t-mark-rev {
+  background: rgb(16 185 129 / 0.12);
   color: #047857;
-  border-color: rgb(16 185 129 / 0.32);
+  border-color: rgb(16 185 129 / 0.28);
 }
-.dark .cppref-article .t-since-cxx23.t-mark-rev {
+.dark .cppref-article .t-since-cxx23.t-mark-rev,
+.dark .cppref-article .t-since-c23.t-mark-rev {
   color: #6ee7b7;
 }
 
 .cppref-article .t-since-cxx26.t-mark-rev {
-  background: rgb(168 85 247 / 0.13);
+  background: rgb(168 85 247 / 0.12);
   color: #7e22ce;
-  border-color: rgb(168 85 247 / 0.32);
+  border-color: rgb(168 85 247 / 0.28);
 }
 .dark .cppref-article .t-since-cxx26.t-mark-rev {
   color: #d8b4fe;
+}
+
+.cppref-article .t-mark-ts.t-mark-rev {
+  background: rgb(245 158 11 / 0.12);
+  color: #b45309;
+  border-color: rgb(245 158 11 / 0.28);
+}
+.dark .cppref-article .t-mark-ts.t-mark-rev {
+  color: #fcd34d;
 }
 
 .cppref-article .t-until-cxx11.t-mark-rev,
@@ -538,24 +813,46 @@
 .cppref-article .t-until-cxx17.t-mark-rev,
 .cppref-article .t-until-cxx20.t-mark-rev,
 .cppref-article .t-until-cxx23.t-mark-rev,
-.cppref-article .t-until-cxx26.t-mark-rev {
-  background: rgb(244 63 94 / 0.11);
+.cppref-article .t-until-cxx26.t-mark-rev,
+.cppref-article .t-until-c99.t-mark-rev,
+.cppref-article .t-until-c11.t-mark-rev,
+.cppref-article .t-until-c17.t-mark-rev,
+.cppref-article .t-until-c23.t-mark-rev {
+  background: rgb(244 63 94 / 0.1);
   color: #be123c;
-  border-color: rgb(244 63 94 / 0.28);
+  border-color: rgb(244 63 94 / 0.26);
 }
 .dark .cppref-article .t-until-cxx11.t-mark-rev,
 .dark .cppref-article .t-until-cxx14.t-mark-rev,
 .dark .cppref-article .t-until-cxx17.t-mark-rev,
 .dark .cppref-article .t-until-cxx20.t-mark-rev,
 .dark .cppref-article .t-until-cxx23.t-mark-rev,
-.dark .cppref-article .t-until-cxx26.t-mark-rev {
+.dark .cppref-article .t-until-cxx26.t-mark-rev,
+.dark .cppref-article .t-until-c99.t-mark-rev,
+.dark .cppref-article .t-until-c11.t-mark-rev,
+.dark .cppref-article .t-until-c17.t-mark-rev,
+.dark .cppref-article .t-until-c23.t-mark-rev {
   color: #fda4af;
 }
 
+/* Hide redundant nested noexcept mark inside t-rev rows (per cppreference spec) */
+.cppref-article .t-rev .t-noexcept-full .t-mark-rev,
+.cppref-article .t-rev .t-noexcept-inline .t-mark-rev {
+  display: none;
+}
+
+.cppref-article .t-noexcept-full,
+.cppref-article .t-noexcept-inline {
+  display: inline;
+}
+
+.cppref-article .t-noexcept-inline > .t-noexcept-box {
+  display: inline-block;
+  vertical-align: middle;
+}
+
 /* ==========================================================================
-   Live C++ Standard Filter (Driven by CanvasUI ParticleSelect!)
-   Dims rows/items introduced AFTER the user's selected target standard,
-   and softly highlights items introduced IN the selected standard.
+   Live C++ Standard Filter (Driven by CanvasUI ParticleSelect)
    ========================================================================== */
 .cppref-article[data-std-filter="cxx98"] tr:has(.t-since-cxx11),
 .cppref-article[data-std-filter="cxx98"] tr:has(.t-since-cxx14),
@@ -596,82 +893,377 @@
 }
 
 /* ==========================================================================
-   Wikitable & Compiler Support Status Tables
+   Notice Callouts (ambox / fmbox — 1,406 occurrences) & Inherited Boxes
+   ========================================================================== */
+.cppref-article table.ambox,
+.cppref-article table.fmbox {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin: 0.9rem 0;
+  border: 1px solid var(--border);
+  border-left: 3px solid color-mix(in srgb, var(--muted-foreground) 70%, transparent);
+  border-radius: 0.65rem;
+  background: color-mix(in srgb, var(--muted) 45%, transparent);
+  font-size: 0.84rem;
+  color: var(--muted-foreground);
+  overflow: hidden;
+}
+
+.cppref-article table.ambox-notice,
+.cppref-article table.fmbox-system {
+  border-left-color: color-mix(in srgb, var(--primary) 65%, transparent);
+}
+
+.cppref-article table.ambox-content,
+.cppref-article table.ambox-style {
+  border-left-color: #d97706;
+}
+
+.cppref-article table.fmbox-warning,
+.cppref-article table.ambox-delete {
+  border-left-color: #e11d48;
+  background: rgb(244 63 94 / 0.06);
+}
+
+.cppref-article table.ambox td.mbox-empty-cell,
+.cppref-article table.fmbox td.mbox-empty-cell {
+  display: none;
+}
+
+.cppref-article table.ambox td.mbox-text,
+.cppref-article table.fmbox td.mbox-text {
+  padding: 0.55rem 0.9rem;
+  line-height: 1.55;
+  border: none;
+}
+
+.cppref-article .t-inherited,
+.cppref-article .t-member {
+  margin: 1.25rem 0;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.8rem;
+  background: color-mix(in srgb, var(--muted) 32%, transparent);
+}
+
+/* ==========================================================================
+   Interactive Collapsible Disclosure Cards (mw-collapsible)
+   ========================================================================== */
+.cppref-article table.cppref-collapsible-card {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin: 1.05rem 0;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--card);
+  overflow: hidden;
+}
+
+.cppref-article table.cppref-collapsible-card > tbody > tr:first-child > th,
+.cppref-article table.cppref-collapsible-card > tbody > tr:first-child > td {
+  padding: 0;
+  background: color-mix(in srgb, var(--muted) 65%, transparent);
+  border: none;
+}
+
+.cppref-article table.cppref-collapsible-card[data-collapsed="false"] > tbody > tr:first-child > th,
+.cppref-article table.cppref-collapsible-card[data-collapsed="false"] > tbody > tr:first-child > td {
+  border-bottom: 1px solid var(--border);
+}
+
+.cppref-article .cppref-collapsible-toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.58rem 0.95rem;
+  cursor: pointer;
+  text-align: left;
+  background: transparent;
+  border: none;
+  color: var(--foreground);
+  font-size: 0.84rem;
+  font-weight: 600;
+  transition: background-color 0.15s ease;
+}
+
+.cppref-article .cppref-collapsible-toggle:hover {
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.cppref-article .cppref-collapsible-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.cppref-article .cppref-collapsible-chevron {
+  transition: transform 0.18s ease;
+}
+
+.cppref-article table.cppref-collapsible-card[data-collapsed="false"] .cppref-collapsible-chevron {
+  transform: rotate(180deg);
+}
+
+.cppref-article table.cppref-collapsible-card[data-collapsed="true"] > tbody > tr:not(:first-child) {
+  display: none;
+}
+
+.cppref-article table.cppref-collapsible-card > tbody > tr:not(:first-child) > td {
+  padding: 0.85rem 1rem;
+  background: var(--card) !important;
+  color: var(--foreground);
+  border: none;
+}
+
+/* ==========================================================================
+   Wikitable, Feature-Test Macros, Compiler Support & Main Index Tables
    ========================================================================== */
 .cppref-article table.wikitable,
 .cppref-article table.dsctable {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.87rem;
+  font-size: 0.86rem;
 }
 
 .cppref-article table.wikitable th,
 .cppref-article table.dsctable th {
-  background: var(--muted);
+  background: color-mix(in srgb, var(--muted) 75%, transparent);
   color: var(--foreground);
   font-weight: 600;
   text-align: left;
-  padding: 0.6rem 0.85rem;
+  padding: 0.58rem 0.85rem;
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
 }
 
 .cppref-article table.wikitable td,
 .cppref-article table.dsctable td {
-  padding: 0.55rem 0.85rem;
+  padding: 0.52rem 0.85rem;
   border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
   vertical-align: top;
 }
 
+/* Compiler support tables: remove 15em vertical abyss and keep crisp compact headers */
+.cppref-article table.t-compiler-support-top tr,
+.cppref-article table.t-standard-library-support-top tr {
+  height: auto !important;
+}
+
+.cppref-article table.t-compiler-support-top th,
+.cppref-article table.t-standard-library-support-top th {
+  vertical-align: middle !important;
+  width: auto !important;
+  padding: 0.62rem 0.72rem;
+  font-size: 0.78rem;
+}
+
+.cppref-article .t-vertical {
+  width: auto !important;
+  margin: 0 !important;
+  white-space: nowrap;
+}
+
+.cppref-article .t-vertical > div {
+  transform: none !important;
+  float: none !important;
+}
+
 .cppref-article td.table-yes {
-  background: rgb(16 185 129 / 0.14) !important;
+  background: rgb(16 185 129 / 0.13) !important;
   color: #065f46 !important;
   font-weight: 600;
   text-align: center;
   font-family: var(--font-mono);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
 }
 .dark .cppref-article td.table-yes {
-  background: rgb(16 185 129 / 0.18) !important;
+  background: rgb(16 185 129 / 0.17) !important;
   color: #6ee7b7 !important;
 }
 
 .cppref-article td.table-partial {
-  background: rgb(245 158 11 / 0.15) !important;
+  background: rgb(245 158 11 / 0.14) !important;
   color: #92400e !important;
   font-weight: 600;
   text-align: center;
   font-family: var(--font-mono);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
 }
 .dark .cppref-article td.table-partial {
-  background: rgb(245 158 11 / 0.2) !important;
+  background: rgb(245 158 11 / 0.19) !important;
   color: #fcd34d !important;
 }
 
 .cppref-article td.table-no {
-  background: rgb(244 63 94 / 0.11) !important;
+  background: rgb(244 63 94 / 0.1) !important;
   color: #9f1239 !important;
   text-align: center;
   font-family: var(--font-mono);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
 }
 .dark .cppref-article td.table-no {
-  background: rgb(244 63 94 / 0.16) !important;
+  background: rgb(244 63 94 / 0.15) !important;
   color: #fda4af !important;
+}
+
+.cppref-article td.table-na {
+  background: color-mix(in srgb, var(--muted) 55%, transparent) !important;
+  color: var(--muted-foreground) !important;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+}
+
+/* Feature test macro tables (.ftm-begin) */
+.cppref-article table.ftm-begin td:first-child {
+  font-family: var(--font-mono);
+  font-size: 0.81rem;
+  white-space: nowrap;
+}
+
+.cppref-article table.ftm-begin td:nth-child(2) {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+}
+
+/* Main index table (/doc/cpp and /doc/c) */
+.cppref-article table.mainpagetable {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: normal !important;
+  font-size: 0.88rem;
+}
+
+.cppref-article table.mainpagetable td {
+  vertical-align: top;
+  padding: 0.85rem 1rem;
+  border-top: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  border-left: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+  background: transparent;
+}
+
+.cppref-article table.mainpagetable tr:first-child td {
+  border-top: none;
+  background: color-mix(in srgb, var(--muted) 50%, transparent);
+  font-size: 0.82rem;
+}
+
+.cppref-article table.mainpagetable td:first-child {
+  border-left: none;
+}
+
+.cppref-article table.mainpagetable p {
+  margin: 0.25rem 0;
+}
+
+.cppref-article div.mainpagediv {
+  font-size: 0.92em;
+  line-height: 1.55;
+  margin-left: 0.9rem;
+  margin-top: 0.2rem;
+  margin-bottom: 0.45rem;
+}
+
+/* ==========================================================================
+   Dark-Mode Sanitization for Legacy MediaWiki Hardcoded Inline Colors
+   (Fixes container matrix, C++20/23/26 tables, grey/pastel cells)
+   ========================================================================== */
+.dark .cppref-article [style*="color: #505050"],
+.dark .cppref-article [style*="color:#505050"] {
+  color: var(--muted-foreground) !important;
+}
+
+.cppref-article [style*="color: #bbb"],
+.cppref-article [style*="color:#bbb"] {
+  color: color-mix(in srgb, var(--muted-foreground) 65%, transparent) !important;
+}
+
+.dark .cppref-article [style*="background: white"],
+.dark .cppref-article [style*="background:white"],
+.dark .cppref-article [style*="background-color: white"],
+.dark .cppref-article [style*="background: #f0f2f5"],
+.dark .cppref-article [style*="background:#f0f2f5"],
+.dark .cppref-article [style*="background: #F0F2F5"],
+.dark .cppref-article [style*="background:#F0F2F5"] {
+  background: var(--card) !important;
+  color: var(--foreground) !important;
+}
+
+.dark .cppref-article [style*="background:#bcbcff"],
+.dark .cppref-article [style*="background: #bcbcff"] {
+  background: rgb(99 102 241 / 0.22) !important;
+  color: #e0e7ff !important;
+}
+
+.dark .cppref-article [style*="background:#bcffbc"],
+.dark .cppref-article [style*="background: #bcffbc"],
+.dark .cppref-article [style*="background:#90ff90"],
+.dark .cppref-article [style*="background: #90ff90"] {
+  background: rgb(16 185 129 / 0.2) !important;
+  color: #d1fae5 !important;
+}
+
+.dark .cppref-article [style*="background:#ffeebc"],
+.dark .cppref-article [style*="background: #ffeebc"],
+.dark .cppref-article [style*="background:#ffff90"],
+.dark .cppref-article [style*="background: #ffff90"] {
+  background: rgb(234 179 8 / 0.2) !important;
+  color: #fef08a !important;
+}
+
+.dark .cppref-article [style*="background:#ffdb99"],
+.dark .cppref-article [style*="background: #ffdb99"] {
+  background: rgb(245 158 11 / 0.22) !important;
+  color: #fde68a !important;
+}
+
+.dark .cppref-article [style*="background:#ff9966"],
+.dark .cppref-article [style*="background: #ff9966"],
+.dark .cppref-article [style*="background:#e09080"],
+.dark .cppref-article [style*="background: #e09080"] {
+  background: rgb(249 115 22 / 0.22) !important;
+  color: #fed7aa !important;
+}
+
+.dark .cppref-article [style*="background:#b0b0d0"],
+.dark .cppref-article [style*="background: #b0b0d0"] {
+  background: rgb(129 140 248 / 0.16) !important;
+  color: #c7d2fe !important;
+}
+
+.dark .cppref-article [style*="background:#b0d0b0"],
+.dark .cppref-article [style*="background: #b0d0b0"] {
+  background: rgb(52 211 153 / 0.15) !important;
+  color: #a7f3d0 !important;
+}
+
+.dark .cppref-article [style*="color: black"],
+.dark .cppref-article [style*="color:black"] {
+  color: var(--foreground) !important;
 }
 
 /* ==========================================================================
    Code Blocks, Examples & Dual-Theme Pygments Syntax Highlighting
    ========================================================================== */
 .cppref-article .t-example {
-  margin: 1.3rem 0;
+  margin: 1.25rem 0;
 }
 
 .cppref-article .cppref-code-shell {
   position: relative;
   margin: 1rem 0;
-  border-radius: 0.85rem;
+  border-radius: 0.8rem;
   border: 1px solid var(--border);
   background: #f8fafc;
   overflow: hidden;
@@ -682,12 +1274,20 @@
   border-color: #212836;
 }
 
+.cppref-article .cppref-code-shell--output {
+  background: color-mix(in srgb, var(--muted) 55%, transparent);
+}
+
+.dark .cppref-article .cppref-code-shell--output {
+  background: #0b0d12;
+}
+
 .cppref-article .cppref-code-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  padding: 0.42rem 0.85rem;
+  padding: 0.4rem 0.85rem;
   border-bottom: 1px solid var(--border);
   background: color-mix(in srgb, var(--muted) 65%, transparent);
   font-size: 0.75rem;
@@ -698,11 +1298,11 @@
 .cppref-article .mw-highlight pre,
 .cppref-article pre {
   margin: 0;
-  padding: 0.95rem 1.1rem;
+  padding: 0.9rem 1.05rem;
   overflow-x: auto;
   font-family: var(--font-mono);
-  font-size: 0.84rem;
-  line-height: 1.62;
+  font-size: 0.835rem;
+  line-height: 1.6;
   background: transparent;
 }
 
@@ -775,36 +1375,145 @@
 .dark .cppref-article .mw-highlight .p { color: #9ca3af; }
 
 /* ==========================================================================
-   Diagrams & Math SVGs (Adaptive Dark Mode!)
+   Math Formulas (.texhtml, .t-mfrac, .t-mrad, .t-su, .t-mparen, .t-cc)
    ========================================================================== */
+.cppref-article .texhtml {
+  font-family: "STIX Two Math", "Times New Roman", Georgia, serif;
+  font-size: 1.04em;
+  font-style: italic;
+  white-space: nowrap;
+}
+
+.cppref-article span.t-mfrac {
+  display: inline-block;
+  vertical-align: middle;
+  text-align: center;
+  margin: 0 0.14em;
+  line-height: 1;
+}
+
+.cppref-article span.t-mfrac > table {
+  display: inline-table;
+  border-collapse: collapse;
+  border-spacing: 0;
+  margin: 0;
+  padding: 0;
+  font-size: 0.78em;
+  line-height: 1.08;
+  text-align: center;
+}
+
+.cppref-article span.t-mfrac > table td {
+  border: none !important;
+  padding: 0.04em 0.18em;
+  background: transparent !important;
+}
+
+.cppref-article span.t-mfrac > table > tbody > tr:first-child > td {
+  border-bottom: 1px solid currentColor !important;
+  padding-bottom: 0.08em;
+}
+
+.cppref-article span.t-mfrac > table > tbody > tr:last-child > td {
+  padding-top: 0.08em;
+}
+
+.cppref-article .t-mrad {
+  white-space: nowrap;
+}
+
+.cppref-article .t-mrad > span:nth-last-child(3) {
+  font-size: 0.7em;
+  vertical-align: 0.8em;
+  margin-right: -0.45em;
+}
+
+.cppref-article .t-mrad > span:nth-last-child(2) {
+  font-size: 1.1em;
+}
+
+.cppref-article .t-mrad > span:nth-last-child(1) {
+  border-top: 1px solid currentColor;
+  padding-top: 0.04em;
+}
+
+.cppref-article .t-su {
+  display: inline-block;
+  margin-bottom: -0.3em;
+  vertical-align: 0.75em;
+  line-height: 1.15em;
+  font-size: 0.8em;
+  text-align: left;
+}
+
+.cppref-article .t-su-b {
+  vertical-align: -0.4em;
+}
+
+.cppref-article .t-mparen,
+.cppref-article .t-mparen > span {
+  white-space: nowrap;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.cppref-article .t-cc {
+  display: inline-block;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  padding: 0.35em 1rem;
+  margin: 0.5rem 0;
+}
+
+/* ==========================================================================
+   Diagrams, Math Plots & Adaptive Dark Mode
+   ========================================================================== */
+.cppref-article .t-inheritance-diagram,
+.cppref-article .t-image,
+.cppref-article .t-plot {
+  display: inline-block;
+  position: relative;
+  max-width: 100%;
+  margin: 0.9rem 0;
+  padding: 0.75rem 0.95rem;
+  border: 1px solid var(--border);
+  border-radius: 0.8rem;
+  background: var(--card);
+}
+
+.cppref-article .t-plot {
+  font-size: 0.78rem;
+  color: var(--muted-foreground);
+  text-align: center;
+}
+
+.cppref-article .t-plot-bottom {
+  margin-top: 0.45rem;
+  text-align: center;
+}
+
+.cppref-article .t-plot-left {
+  margin-bottom: 0.35rem;
+  text-align: left;
+}
+
 .cppref-article img[src^="/common/images/"] {
   max-width: 100%;
   height: auto;
-  border-radius: 0.75rem;
+  border-radius: 0.65rem;
   border: 1px solid var(--border);
   background: #ffffff;
-  padding: 0.75rem;
+  padding: 0.65rem;
   margin: 0.85rem 0;
+}
+
+.cppref-article .t-plot img[src^="/common/images/"],
+.cppref-article .t-inheritance-diagram img[src^="/common/images/"] {
+  border: none;
+  padding: 0.4rem;
 }
 
 .dark .cppref-article img[src^="/common/images/"][src$=".svg"] {
   filter: invert(0.91) hue-rotate(180deg);
   background: #e9ecf3;
-}
-
-.cppref-article .texhtml {
-  font-family: "Times New Roman", "STIX Two Math", Georgia, serif;
-  font-size: 1.04em;
-}
-
-/* Main page table fallback if user navigates directly to 首页 */
-.cppref-article table.mainpagetable {
-  width: 100%;
-  border-collapse: collapse;
-  white-space: normal !important;
-}
-.cppref-article table.mainpagetable td {
-  vertical-align: top;
-  padding: 0.85rem;
-  border: 1px solid var(--border);
 }

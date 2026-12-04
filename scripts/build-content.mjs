@@ -741,14 +741,43 @@ async function main() {
           $(el).removeAttr('style');
         });
 
-        // Rewrite images to /common/images/...
+        // Rewrite images (src AND high-DPI srcset) to /common/images/...
         $('img[src]').each((_, img) => {
           const $img = $(img);
-          const src = $img.attr('src') || '';
-          const idx = src.indexOf('common/images/');
-          if (idx !== -1) {
-            $img.attr('src', '/' + src.slice(idx));
+          const rewriteImgPath = (rawUrl) => {
+            const url = String(rawUrl || '').trim();
+            if (!url) return null;
+            const commonIdx = url.indexOf('common/images/');
+            if (commonIdx !== -1) return '/' + url.slice(commonIdx);
+            const uploadIdx = url.indexOf('upload.cppreference.com/images/');
+            if (uploadIdx !== -1) {
+              return '/common/images/' + url.slice(uploadIdx + 'upload.cppreference.com/images/'.length);
+            }
+            return null;
+          };
+
+          const rewrittenSrc = rewriteImgPath($img.attr('src'));
+          if (rewrittenSrc) {
+            $img.attr('src', rewrittenSrc);
             $img.attr('loading', 'lazy');
+          }
+
+          const srcset = $img.attr('srcset');
+          if (srcset) {
+            const rewrittenParts = srcset
+              .split(',')
+              .map((part) => {
+                const tokens = part.trim().split(/\s+/);
+                const mapped = rewriteImgPath(tokens[0]);
+                if (!mapped) return null;
+                return tokens[1] ? `${mapped} ${tokens[1]}` : mapped;
+              })
+              .filter(Boolean);
+            if (rewrittenParts.length > 0) {
+              $img.attr('srcset', rewrittenParts.join(', '));
+            } else {
+              $img.removeAttr('srcset');
+            }
           }
         });
 

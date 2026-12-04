@@ -141,6 +141,18 @@ function scrollToHashTarget(rawHash: string) {
   }
 }
 
+function rewriteImageUrl(rawUrl: string): string | null {
+  const url = rawUrl.trim();
+  if (!url) return null;
+  const commonIdx = url.indexOf('common/images/');
+  if (commonIdx !== -1) return '/' + url.slice(commonIdx);
+  const uploadIdx = url.indexOf('upload.cppreference.com/images/');
+  if (uploadIdx !== -1) {
+    return '/common/images/' + url.slice(uploadIdx + 'upload.cppreference.com/images/'.length);
+  }
+  return null;
+}
+
 function resolveDiagramSrc(img: HTMLImageElement): string {
   const srcset = img.getAttribute('srcset');
   if (srcset) {
@@ -148,7 +160,11 @@ function resolveDiagramSrc(img: HTMLImageElement): string {
     let bestDensity = 1;
     for (const part of srcset.split(',')) {
       const tokens = part.trim().split(/\s+/);
-      const candidate = tokens[0];
+      const rawCandidate = tokens[0];
+      if (!rawCandidate) continue;
+      const candidate = rawCandidate.startsWith('/common/images/')
+        ? rawCandidate
+        : rewriteImageUrl(rawCandidate);
       if (!candidate || !candidate.startsWith('/common/images/')) continue;
       const descriptor = tokens[1] ?? '1x';
       const match = descriptor.match(/^([\d.]+)x$/i);
@@ -198,6 +214,314 @@ function createZoomInSvg(): SVGSVGElement {
   return svg;
 }
 
+function createChevronSvg(): SVGSVGElement {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('width', '13');
+  svg.setAttribute('height', '13');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.classList.add('cppref-collapsible-chevron');
+
+  const poly = document.createElementNS(ns, 'polyline');
+  poly.setAttribute('points', '6 9 12 15 18 9');
+  svg.appendChild(poly);
+  return svg;
+}
+
+/**
+ * Splits MediaWiki RemexHTML flattened `t-dcl-rev-begin` ... `t-dcl-rev-end` markers
+ * back into real `<tbody class="t-dcl-rev">` groups, merges `t-dcl-rev-aux` rowspan="142"
+ * cells with exact row counts onto the first declaration row, and tags every `tr.t-dcl`
+ * cell with explicit semantic classes (`cppref-dcl-code-cell`, `cppref-dcl-num-cell`,
+ * `cppref-dcl-note-cell`) so columns never drift or clip.
+ */
+function normalizeDeclarationTables(container: HTMLElement) {
+  const declTables = container.querySelectorAll<HTMLTableElement>('table.t-dcl-begin');
+
+  declTables.forEach((table) => {
+    const hasRevMarkers = Boolean(
+      table.querySelector('tr.t-dcl-rev-begin, tr.t-dcl-rev-aux'),
+    );
+
+    if (hasRevMarkers) {
+      const allRows = Array.from(table.querySelectorAll<HTMLTableRowElement>(':scope > tbody > tr, :scope > tr'));
+      const newBodies: HTMLTableSectionElement[] = [];
+
+      let currentNormal: HTMLTableSectionElement | null = null;
+      let inRev = false;
+      let revClasses: string[] = [];
+      let revRows: HTMLTableRowElement[] = [];
+
+      const flushNormal = () => {
+        if (currentNormal && currentNormal.rows.length > 0) {
+          newBodies.push(currentNormal);
+        }
+        currentNormal = null;
+      };
+
+      const flushRev = () => {
+        if (revRows.length === 0) {
+          inRev = false;
+          revClasses = [];
+          return;
+        }
+
+        const tbody = document.createElement('tbody');
+        tbody.classList.add('t-dcl-rev');
+        for (const cls of revClasses) {
+          if (cls && cls !== 't-dcl-rev-begin') tbody.classList.add(cls);
+        }
+
+        const auxRow = revRows.find((r) => r.classList.contains('t-dcl-rev-aux')) ?? null;
+        const bodyRows = revRows.filter(
+          (r) => !r.classList.contains('t-dcl-rev-aux') && !r.classList.contains('t-dcl-sep'),
+        );
+        const dclRows = bodyRows.filter((r) => r.classList.contains('t-dcl'));
+
+        if (auxRow && dclRows.length > 0) {
+          const auxCells = Array.from(auxRow.cells);
+          const hasNum =
+            tbody.classList.contains('t-dcl-rev-num') ||
+            Boolean(auxCells[1]?.hasAttribute('rowspan') && auxCells[1].textContent?.trim());
+          const hasNotes =
+            tbody.classList.contains('t-dcl-rev-notes') ||
+            Boolean(auxCells[2]?.hasAttribute('rowspan') && auxCells[2].textContent?.trim());
+
+          const firstRow = dclRows[0];
+          const spanCount = bodyRows.length;
+
+          // Tag code cell on every dcl row first
+          dclRows.forEach((row) => {
+            if (row.cells[0]) row.cells[0].classList.add('cppref-dcl-code-cell');
+          });
+
+          if (hasNum && auxCells[1]) {
+            const numCell = auxCells[1];
+            numCell.rowSpan = spanCount;
+            numCell.classList.remove('t-dcl-nopad');
+            numCell.classList.add('cppref-dcl-num-cell');
+
+            if (firstRow.cells[1]) {
+              firstRow.replaceChild(numCell, firstRow.cells[1]);
+            } else {
+              firstRow.appendChild(numCell);
+            }
+
+            // Remove dummy col-2 (usually td.t-dcl-nopad) from subsequent rows in this group
+            for (let i = 1; i < dclRows.length; i++) {
+              const row = dclRows[i];
+              if (row.cells.length >= 3) {
+                row.deleteCell(1);
+              } else if (row.cells.length === 2 && row.cells[1].classList.contains('t-dcl-nopad')) {
+                row.deleteCell(1);
+              }
+            }
+          }
+
+          if (hasNotes && auxCells[2]) {
+            const noteCell = auxCells[2];
+            noteCell.rowSpan = spanCount;
+            noteCell.classList.remove('t-dcl-nopad');
+            noteCell.classList.add('cppref-dcl-note-cell');
+
+            const firstLastIdx = firstRow.cells.length - 1;
+            if (firstLastIdx >= 1 && firstRow.cells[firstLastIdx] !== auxCells[1]) {
+              firstRow.replaceChild(noteCell, firstRow.cells[firstLastIdx]);
+            } else {
+              firstRow.appendChild(noteCell);
+            }
+
+            for (let i = 1; i < dclRows.length; i++) {
+              const row = dclRows[i];
+              if (row.cells.length >= 2) {
+                row.deleteCell(row.cells.length - 1);
+              }
+            }
+          } else {
+            // Each row keeps its own right-hand version/notes cell
+            dclRows.forEach((row, idx) => {
+              const lastCell = row.cells[row.cells.length - 1];
+              if (lastCell && lastCell !== row.cells[0] && !lastCell.classList.contains('cppref-dcl-num-cell')) {
+                lastCell.classList.add('cppref-dcl-note-cell');
+              }
+              if (!hasNum && idx === 0 && row.cells.length >= 3) {
+                row.cells[1].classList.add('cppref-dcl-num-cell');
+              }
+            });
+          }
+
+          bodyRows.forEach((r) => tbody.appendChild(r));
+        } else {
+          // Fallback if no auxRow found
+          bodyRows.forEach((r) => tbody.appendChild(r));
+        }
+
+        if (tbody.rows.length > 0) {
+          newBodies.push(tbody);
+        }
+
+        inRev = false;
+        revClasses = [];
+        revRows = [];
+      };
+
+      for (const row of allRows) {
+        if (row.classList.contains('t-dcl-rev-begin')) {
+          flushNormal();
+          flushRev();
+          inRev = true;
+          revClasses = Array.from(row.classList);
+          revRows = [];
+          continue;
+        }
+        if (row.classList.contains('t-dcl-rev-end')) {
+          flushRev();
+          continue;
+        }
+        if (inRev) {
+          revRows.push(row);
+        } else {
+          if (!currentNormal) currentNormal = document.createElement('tbody');
+          currentNormal.appendChild(row);
+        }
+      }
+
+      flushNormal();
+      flushRev();
+
+      // Swap old tbodies for cleanly partitioned tbodies
+      const oldChildren = Array.from(table.children);
+      for (const child of oldChildren) {
+        if (child.tagName === 'TBODY' || child.tagName === 'TR') {
+          child.remove();
+        }
+      }
+      for (const tb of newBodies) {
+        table.appendChild(tb);
+      }
+    }
+
+    // Tag all standard (non-rev) tr.t-dcl rows with explicit cell role classes
+    const standardRows = table.querySelectorAll<HTMLTableRowElement>(
+      ':scope > tbody:not(.t-dcl-rev) > tr.t-dcl',
+    );
+    standardRows.forEach((row) => {
+      if (row.cells[0]) row.cells[0].classList.add('cppref-dcl-code-cell');
+      if (row.cells.length >= 3) {
+        row.cells[1].classList.add('cppref-dcl-num-cell');
+        row.cells[2].classList.add('cppref-dcl-note-cell');
+      } else if (row.cells.length === 2) {
+        const second = row.cells[1];
+        const text = second.textContent?.trim() ?? '';
+        if (/^\(\d+[a-zA-Z]?\)$/.test(text)) {
+          second.classList.add('cppref-dcl-num-cell');
+        } else {
+          second.classList.add('cppref-dcl-note-cell');
+        }
+      }
+    });
+  });
+}
+
+/**
+ * Turns MediaWiki `table.mw-collapsible` blocks (e.g. "延伸内容" on value_category/lambda)
+ * into clean, dual-theme interactive disclosure cards, and strips legacy white/silver inline styles.
+ */
+function enhanceCollapsibles(container: HTMLElement, ac: AbortController) {
+  const collapsibles = container.querySelectorAll<HTMLTableElement>('table.mw-collapsible');
+
+  collapsibles.forEach((table) => {
+    // Strip legacy 15em vertical header height on compiler support tables
+    if (table.classList.contains('t-compiler-support-top') || table.classList.contains('t-standard-library-support-top')) {
+      table.querySelectorAll<HTMLTableRowElement>('tr').forEach((tr) => {
+        if (tr.style.height) tr.style.height = '';
+      });
+    }
+
+    const isDataTable = table.classList.contains('wikitable');
+    const startsCollapsed = table.classList.contains('mw-collapsed');
+
+    if (isDataTable && !startsCollapsed) {
+      return;
+    }
+
+    const firstRow = table.rows[0];
+    if (!firstRow) return;
+    const headerCell = firstRow.querySelector<HTMLTableCellElement>('th, td');
+    if (!headerCell) return;
+
+    // Strip MediaWiki light-only inline styling so light & dark tokens apply cleanly
+    table.style.background = '';
+    table.style.backgroundColor = '';
+    table.style.border = '';
+    table.style.padding = '';
+    table.style.margin = '';
+
+    headerCell.style.background = '';
+    headerCell.style.backgroundColor = '';
+    headerCell.style.border = '';
+    headerCell.style.padding = '';
+    headerCell.style.textAlign = '';
+
+    for (let i = 1; i < table.rows.length; i++) {
+      Array.from(table.rows[i].cells).forEach((cell) => {
+        const bg = (cell.style.background || cell.style.backgroundColor || '').toLowerCase();
+        if (bg === 'white' || bg === '#fff' || bg === '#ffffff' || bg === '#f0f2f5' || bg === '#f9f9f9') {
+          cell.style.background = '';
+          cell.style.backgroundColor = '';
+        }
+        if (cell.style.border) cell.style.border = '';
+      });
+    }
+
+    table.classList.add('cppref-collapsible-card');
+    table.setAttribute('data-collapsed', startsCollapsed ? 'true' : 'false');
+
+    const titleText = headerCell.textContent?.trim() || '展开详情';
+    headerCell.textContent = '';
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'cppref-collapsible-toggle';
+    btn.setAttribute('aria-expanded', startsCollapsed ? 'false' : 'true');
+
+    const titleSpan = document.createElement('span');
+    titleSpan.className = 'cppref-collapsible-title';
+    titleSpan.textContent = titleText;
+
+    const statusWrap = document.createElement('span');
+    statusWrap.className = 'cppref-collapsible-status';
+
+    const statusLabel = document.createElement('span');
+    statusLabel.textContent = startsCollapsed ? '展开' : '收起';
+
+    statusWrap.appendChild(statusLabel);
+    statusWrap.appendChild(createChevronSvg());
+
+    btn.appendChild(titleSpan);
+    btn.appendChild(statusWrap);
+    headerCell.appendChild(btn);
+
+    btn.addEventListener(
+      'click',
+      () => {
+        const isCollapsed = table.getAttribute('data-collapsed') === 'true';
+        const nextCollapsed = !isCollapsed;
+        table.setAttribute('data-collapsed', nextCollapsed ? 'true' : 'false');
+        btn.setAttribute('aria-expanded', nextCollapsed ? 'false' : 'true');
+        statusLabel.textContent = nextCollapsed ? '展开' : '收起';
+      },
+      { signal: ac.signal },
+    );
+  });
+}
+
 export function DocArticleBody({
   slug,
   html,
@@ -222,28 +546,79 @@ export function DocArticleBody({
 
     container.innerHTML = html;
 
-    // 1. Relax inline max-width clipping on declaration syntax blocks inside tables
+    // 1. Normalize t-dcl-begin revision groups (fixes rowspan="142" staircase drift & clipping)
+    normalizeDeclarationTables(container);
+
+    // 2. Relax inline max-width & stale silver border-right on declaration syntax blocks inside tables
     const inlineDeclHighlights = container.querySelectorAll<HTMLElement>('td .mw-highlight');
     inlineDeclHighlights.forEach((el) => {
       if (el.style.maxWidth) el.style.maxWidth = 'none';
       if (el.style.overflowX === 'hidden') el.style.overflowX = 'visible';
+      if (el.style.borderRight) el.style.borderRight = 'none';
+      if (el.style.borderRadius) el.style.borderRadius = '0';
     });
 
-    // 2. Wrap wide reference tables in horizontal scroll containers
-    const tables = container.querySelectorAll<HTMLTableElement>(
-      'table.t-dcl-begin, table.t-dsc-begin, table.t-par-begin, table.t-rev-begin, table.wikitable, table.dsctable',
+    // 3. Rewrite any remaining un-rewritten upload.cppreference.com image srcsets at runtime
+    container.querySelectorAll<HTMLImageElement>('img[srcset]').forEach((img) => {
+      const srcset = img.getAttribute('srcset');
+      if (!srcset || !srcset.includes('upload.cppreference.com')) return;
+      const rewritten = srcset
+        .split(',')
+        .map((part) => {
+          const tokens = part.trim().split(/\s+/);
+          const mapped = rewriteImageUrl(tokens[0] ?? '');
+          if (!mapped) return null;
+          return tokens[1] ? `${mapped} ${tokens[1]}` : mapped;
+        })
+        .filter(Boolean);
+      if (rewritten.length > 0) {
+        img.setAttribute('srcset', rewritten.join(', '));
+      } else {
+        img.removeAttribute('srcset');
+      }
+    });
+
+    // 4. Turn MediaWiki collapsible boxes into accessible dual-theme disclosure cards
+    enhanceCollapsibles(container, ac);
+
+    // 5. Wrap wide reference tables in horizontal scroll containers (never double-wrap nested tables)
+    const primaryTables = container.querySelectorAll<HTMLTableElement>(
+      'table.t-dcl-begin, table.t-dsc-begin, table.t-par-begin, table.t-sdsc-begin, table.eq-fun-cpp-table, table.wikitable, table.dsctable, table.mainpagetable',
     );
-    tables.forEach((table) => {
-      if (table.closest('.cppref-table-wrap') || !table.parentNode) return;
+    primaryTables.forEach((table) => {
+      if (
+        table.closest('.cppref-table-wrap') ||
+        table.closest('.t-mfrac') ||
+        table.classList.contains('cppref-collapsible-card') ||
+        !table.parentNode
+      ) {
+        return;
+      }
       const wrap = document.createElement('div');
       wrap.className = 'cppref-table-wrap';
       table.parentNode.insertBefore(wrap, table);
       wrap.appendChild(table);
     });
 
-    // 3. Enhance standalone code blocks & example blocks with quiet monochrome toolbar
+    // Standalone version revision blocks get a borderless scroll wrapper so there is zero double-boxing
+    const standaloneRevTables = container.querySelectorAll<HTMLTableElement>('table.t-rev-begin');
+    standaloneRevTables.forEach((table) => {
+      if (
+        table.closest('td') ||
+        table.closest('.cppref-table-wrap') ||
+        !table.parentNode
+      ) {
+        return;
+      }
+      const wrap = document.createElement('div');
+      wrap.className = 'cppref-table-wrap cppref-table-wrap--rev';
+      table.parentNode.insertBefore(wrap, table);
+      wrap.appendChild(table);
+    });
+
+    // 6. Enhance standalone code blocks, examples, "可能的实现" & collapsible cards with quiet toolbar
     const codeCandidates = container.querySelectorAll<HTMLElement>(
-      'div.mw-highlight:not(td .mw-highlight):not(span .mw-highlight), .t-example .mw-highlight',
+      'div.mw-highlight:not(td .mw-highlight):not(span .mw-highlight), .t-example .mw-highlight, table.eq-fun-cpp-table td > div.mw-highlight, table.cppref-collapsible-card td div.mw-highlight',
     );
     const seen = new Set<HTMLElement>();
 
@@ -261,6 +636,7 @@ export function DocArticleBody({
 
       const shell = document.createElement('div');
       shell.className = 'cppref-code-shell';
+      if (meta.isOutput) shell.classList.add('cppref-code-shell--output');
 
       const toolbar = document.createElement('div');
       toolbar.className = 'cppref-code-toolbar';
@@ -327,7 +703,7 @@ export function DocArticleBody({
       shell.appendChild(block);
     });
 
-    // 4. Enhance cppreference diagrams with interactive Lens inspection affordance
+    // 7. Enhance cppreference diagrams with interactive Lens inspection affordance
     const diagramImages = container.querySelectorAll<HTMLImageElement>(
       'img[src^="/common/images/"]',
     );
