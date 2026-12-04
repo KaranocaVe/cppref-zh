@@ -77,10 +77,10 @@ export function HomePage() {
             anchorRef={emblemAnchorRef}
           />
 
-          <div className="relative z-10 grid grid-cols-1 items-center gap-6 px-6 py-8 sm:px-10 sm:py-10 lg:grid-cols-12">
+          <div className="relative z-10 grid grid-cols-1 items-center gap-6 px-4 py-6 sm:px-6 sm:py-10 md:grid-cols-12 lg:px-10">
             {/* Left masthead column */}
-            <div className="lg:col-span-7">
-              <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-[34px] sm:leading-tight">
+            <div className="md:col-span-7">
+              <h1 className="text-[26px] leading-tight font-semibold tracking-tight text-foreground sm:text-[34px]">
                 C++ 参考手册
               </h1>
               <p className="mt-1.5 font-mono text-xs text-muted-foreground">
@@ -88,7 +88,7 @@ export function HomePage() {
               </p>
 
               {/* Focal search trigger with restrained GlareHover + BorderBeam */}
-              <div className="relative mt-5 max-w-xl overflow-hidden rounded-xl">
+              <div className="relative mt-4 max-w-xl overflow-hidden rounded-xl sm:mt-5">
                 <GlareHover
                   background="transparent"
                   color={isDark ? '#ffffff' : '#097df6'}
@@ -107,7 +107,7 @@ export function HomePage() {
                     <span className="flex-1 truncate text-sm text-muted-foreground transition-colors group-hover:text-foreground/85">
                       搜索符号、标头或中文概念…
                     </span>
-                    <kbd className="rounded border border-border bg-muted/70 px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-muted-foreground">
+                    <kbd className="hidden rounded border border-border bg-muted/70 px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-muted-foreground sm:inline-block">
                       ⌘K
                     </kbd>
                   </button>
@@ -121,53 +121,48 @@ export function HomePage() {
                 />
               </div>
 
-              {/* Single quiet standard jump row */}
+              {/* Clean standard jump + tools links (never orphans a leading separator on wrap) */}
               <nav
                 aria-label="C++ 标准版本与常用页面"
-                className="mt-3.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-muted-foreground"
+                className="mt-3.5 flex flex-col gap-y-1.5 text-xs text-muted-foreground sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3"
               >
-                {STANDARD_JUMPS.map((item, idx) => (
-                  <span key={item.label} className="inline-flex items-center gap-2">
-                    {idx > 0 && (
-                      <span aria-hidden="true" className="text-border">
-                        ·
-                      </span>
-                    )}
-                    <Link to={item.to} className="transition-colors hover:text-foreground">
-                      {item.label}
-                    </Link>
-                  </span>
-                ))}
-                <span aria-hidden="true" className="mx-1 text-border">
-                  |
-                </span>
-                {UTILITY_JUMPS.map((item, idx) => (
-                  <span key={item.label} className="inline-flex items-center gap-2">
-                    {idx > 0 && (
-                      <span aria-hidden="true" className="text-border">
-                        ·
-                      </span>
-                    )}
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono">
+                  {STANDARD_JUMPS.map((item) => (
                     <Link
+                      key={item.label}
                       to={item.to}
-                      className="font-sans transition-colors hover:text-foreground"
+                      className="transition-colors hover:text-foreground"
                     >
                       {item.label}
                     </Link>
-                  </span>
-                ))}
+                  ))}
+                </div>
+                <span aria-hidden="true" className="hidden text-border sm:inline">
+                  |
+                </span>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-sans">
+                  {UTILITY_JUMPS.map((item) => (
+                    <Link
+                      key={item.label}
+                      to={item.to}
+                      className="transition-colors hover:text-foreground"
+                    >
+                      {item.label}
+                    </Link>
+                  ))}
+                </div>
               </nav>
 
-              {/* Optional ultra-compact 1-line bookmarks/recents strip */}
+              {/* Optional ultra-compact 1-line bookmarks/recents strip (horizontal scroll on mobile) */}
               {quickHistory.length > 0 && (
-                <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
-                  <span className="mr-0.5 text-[11px] text-muted-foreground/80">最近</span>
+                <div className="mt-3 flex items-center gap-1.5 overflow-x-auto text-xs [scrollbar-width:none] sm:flex-wrap [&::-webkit-scrollbar]:hidden">
+                  <span className="mr-0.5 shrink-0 text-[11px] text-muted-foreground/80">最近</span>
                   {quickHistory.map((item) => (
                     <Link
                       key={item.slug}
                       to={slugToRoute(item.slug)}
                       title={item.title}
-                      className="max-w-[180px] truncate rounded border border-border/80 bg-background/85 px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
+                      className="max-w-[168px] shrink-0 truncate rounded border border-border/80 bg-background/85 px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground sm:max-w-[180px]"
                     >
                       {item.title}
                     </Link>
@@ -177,12 +172,12 @@ export function HomePage() {
             </div>
 
             {/* Right: Interactive hitbox anchor for the converging 3D ASCII C++ hexagon */}
-            <div className="hidden lg:col-span-5 lg:flex lg:items-center lg:justify-center">
+            <div className="hidden md:col-span-5 md:flex md:items-center md:justify-center">
               <div
                 ref={emblemAnchorRef}
                 role="img"
                 aria-label="由 C++ 标识符汇聚而成的 3D ASCII 六边形徽标，支持拖拽旋转与点击重聚"
-                className="h-[252px] w-full max-w-[420px] cursor-grab select-none active:cursor-grabbing"
+                className="h-[224px] w-full max-w-[420px] cursor-grab select-none active:cursor-grabbing lg:h-[252px]"
               />
             </div>
           </div>

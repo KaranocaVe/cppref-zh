@@ -167,7 +167,7 @@ export function CommandPalette() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 px-4 pt-[11vh] backdrop-blur-[3px]"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 px-3 pt-[5vh] backdrop-blur-[3px] sm:px-4 sm:pt-[11vh]"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) setSearchOpen(false);
       }}
@@ -195,7 +195,7 @@ export function CommandPalette() {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜索 std::vector、std::ranges、<memory>、协程…"
+            placeholder="搜索 std::vector、<memory>、协程…"
             className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
           {query && (
@@ -211,9 +211,11 @@ export function CommandPalette() {
           <button
             type="button"
             onClick={() => setSearchOpen(false)}
-            className="rounded border border-border px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground hover:text-foreground"
+            aria-label="关闭搜索"
+            className="inline-flex shrink-0 items-center justify-center rounded border border-border px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground hover:text-foreground"
           >
-            ESC
+            <span className="hidden sm:inline">ESC</span>
+            <X className="h-3.5 w-3.5 sm:hidden" />
           </button>
         </div>
 
@@ -240,18 +242,19 @@ export function CommandPalette() {
           </span>
         </div>
 
-        <div ref={listRef} className="max-h-[54vh] overflow-y-auto p-1.5">
+        <div ref={listRef} className="max-h-[62vh] overflow-y-auto p-1.5 sm:max-h-[54vh]">
           {!query.trim() && scope !== 'glossary' && (bookmarks.length > 0 || recents.length > 0) && (
             <div className="mb-1.5 space-y-2 border-b border-border/60 px-2.5 py-2">
               {bookmarks.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] sm:flex-wrap [&::-webkit-scrollbar]:hidden">
                   <Star className="h-3 w-3 shrink-0 text-amber-500" />
                   {bookmarks.slice(0, 6).map((b) => (
                     <button
                       key={b.slug}
                       type="button"
+                      title={b.title}
                       onClick={() => selectDoc(b.slug)}
-                      className="rounded-md border border-border bg-background px-2 py-0.5 font-mono text-xs text-foreground hover:border-foreground/30"
+                      className="max-w-[170px] shrink-0 truncate rounded-md border border-border bg-background px-2 py-0.5 font-mono text-xs text-foreground hover:border-foreground/30 sm:max-w-[220px]"
                     >
                       {b.title}
                     </button>
@@ -259,14 +262,15 @@ export function CommandPalette() {
                 </div>
               )}
               {recents.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] sm:flex-wrap [&::-webkit-scrollbar]:hidden">
                   <Clock className="h-3 w-3 shrink-0 text-muted-foreground" />
                   {recents.slice(0, 6).map((r) => (
                     <button
                       key={r.slug}
                       type="button"
+                      title={r.title}
                       onClick={() => selectDoc(r.slug)}
-                      className="rounded-md bg-secondary px-2 py-0.5 text-xs text-foreground hover:bg-secondary/70"
+                      className="max-w-[170px] shrink-0 truncate rounded-md bg-secondary px-2 py-0.5 text-xs text-foreground hover:bg-secondary/70 sm:max-w-[220px]"
                     >
                       {r.title}
                     </button>
@@ -367,7 +371,7 @@ export function CommandPalette() {
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-border/70 px-4 py-1.5 text-[11px] text-muted-foreground">
+        <div className="hidden items-center justify-between border-t border-border/70 px-4 py-1.5 text-[11px] text-muted-foreground sm:flex">
           <div className="flex items-center gap-3">
             <span className="inline-flex items-center gap-1">
               <kbd className="rounded border border-border bg-background px-1 font-mono text-[10px]">

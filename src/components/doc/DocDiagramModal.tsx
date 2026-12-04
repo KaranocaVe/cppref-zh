@@ -77,11 +77,11 @@ export function DocDiagramModal({ diagram, onClose }: DocDiagramModalProps) {
             exit={{ opacity: 0, scale: 0.97, y: 6 }}
             transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[92vh] w-fit max-w-[min(94vw,1120px)] min-w-[min(92vw,420px)] flex-col overflow-hidden rounded-2xl border border-border/90 bg-background/95 shadow-2xl backdrop-blur-xl"
+            className="flex max-h-[92vh] w-[min(94vw,1120px)] flex-col overflow-hidden rounded-2xl border border-border/90 bg-background/95 shadow-2xl backdrop-blur-xl sm:w-fit sm:min-w-[420px]"
           >
             {/* Header Bar */}
-            <div className="flex items-center justify-between gap-4 border-b border-border/80 px-4 py-2.5">
-              <div className="flex min-w-0 items-center gap-2">
+            <div className="flex items-center justify-between gap-2 border-b border-border/80 px-3 py-2.5 sm:gap-4 sm:px-4">
+              <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
                 <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                 <span
                   title={caption}
@@ -94,7 +94,7 @@ export function DocDiagramModal({ diagram, onClose }: DocDiagramModalProps) {
                 </span>
               </div>
 
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
                 {/* Zoom Factor Switcher */}
                 <div
                   role="group"
@@ -110,7 +110,7 @@ export function DocDiagramModal({ diagram, onClose }: DocDiagramModalProps) {
                         onClick={() => setZoom(factor)}
                         aria-pressed={active}
                         className={cn(
-                          'cursor-pointer rounded-md px-2 py-0.5 font-mono text-[11px] font-medium transition-colors',
+                          'cursor-pointer rounded-md px-1.5 py-0.5 font-mono text-[11px] font-medium transition-colors sm:px-2',
                           active
                             ? 'bg-background text-foreground shadow-xs'
                             : 'text-muted-foreground hover:text-foreground',
@@ -127,29 +127,29 @@ export function DocDiagramModal({ diagram, onClose }: DocDiagramModalProps) {
                   type="button"
                   onClick={onClose}
                   aria-label="关闭图表精读 (ESC)"
-                  className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-border/80 bg-transparent px-2 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                  className="inline-flex h-7 w-7 cursor-pointer items-center justify-center gap-1 rounded-lg border border-border/80 bg-transparent text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:w-auto sm:px-2"
                 >
-                  <kbd className="font-mono text-[10px] tracking-wider">ESC</kbd>
+                  <kbd className="hidden font-mono text-[10px] tracking-wider sm:inline">ESC</kbd>
                   <X className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>
 
             {/* Center Stage with Magic UI Lens */}
-            <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto bg-secondary/35 p-4 sm:p-6">
-              <div className="rounded-xl border border-border/80 bg-white shadow-sm">
+            <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto bg-secondary/35 p-3 sm:p-6">
+              <div className="max-w-full rounded-xl border border-border/80 bg-white shadow-sm">
                 <Lens
                   zoomFactor={zoom}
                   lensSize={200}
                   ariaLabel={`图表放大镜：${caption}`}
                 >
                   {/* Crisp pure-white canvas inside Lens prevents SVG transparency ghosting under magnification */}
-                  <div className="flex min-h-[220px] min-w-[min(80vw,460px)] items-center justify-center bg-white p-6 sm:p-10">
+                  <div className="flex min-h-[180px] w-full items-center justify-center bg-white p-4 sm:min-h-[220px] sm:min-w-[420px] sm:p-10">
                     <img
                       src={diagram.src}
                       alt={caption}
                       draggable={false}
-                      className="block h-auto max-h-[68vh] w-auto max-w-[min(82vw,960px)] select-none object-contain"
+                      className="block h-auto max-h-[68vh] w-auto max-w-full select-none object-contain sm:max-w-[min(82vw,960px)]"
                     />
                   </div>
                 </Lens>
@@ -157,8 +157,9 @@ export function DocDiagramModal({ diagram, onClose }: DocDiagramModalProps) {
             </div>
 
             {/* Quiet Footer Hint */}
-            <div className="flex items-center justify-between gap-3 border-t border-border/75 px-4 py-2 text-[11px] text-muted-foreground">
-              <span>悬停并移动指针即可用放大镜细看矢量线条与标注</span>
+            <div className="flex items-center justify-between gap-3 border-t border-border/75 px-3 py-2 text-[11px] text-muted-foreground sm:px-4">
+              <span className="hidden sm:inline">悬停并移动指针即可用放大镜细看矢量线条与标注</span>
+              <span className="sm:hidden">点击右侧可打开高清原图</span>
               <a
                 href={diagram.src}
                 target="_blank"

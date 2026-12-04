@@ -1517,3 +1517,179 @@
   filter: invert(0.91) hue-rotate(180deg);
   background: #e9ecf3;
 }
+
+/* ==========================================================================
+   Responsive Mobile Refinements (<= 768px & <= 640px)
+   ========================================================================== */
+@media (max-width: 768px) {
+  /* Stack 3-column /doc/cpp & /doc/c main index tables cleanly into full-width sections */
+  .cppref-article table.mainpagetable,
+  .cppref-article table.mainpagetable > tbody,
+  .cppref-article table.mainpagetable > tbody > tr,
+  .cppref-article table.mainpagetable > tbody > tr > td {
+    display: block;
+    width: 100% !important;
+    box-sizing: border-box;
+  }
+
+  .cppref-article table.mainpagetable td {
+    border-left: none;
+    padding: 0.72rem 0.85rem;
+  }
+
+  .cppref-article table.mainpagetable tr:first-child td {
+    line-height: 1.75;
+  }
+}
+
+@media (max-width: 640px) {
+  /* Reclaim horizontal breathing room for Mebius charts on narrow phones */
+  .mebius-tray {
+    border-radius: 1.35rem;
+    padding: 0.5rem;
+  }
+
+  .cppref-article {
+    font-size: 0.915rem;
+    line-height: 1.72;
+  }
+
+  .cppref-article h2 {
+    font-size: 1.2rem;
+    margin-top: 1.9rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .cppref-article h3 {
+    font-size: 1.04rem;
+    margin-top: 1.5rem;
+  }
+
+  .cppref-article .cppref-table-wrap,
+  .cppref-article .cppref-code-shell pre,
+  .cppref-article pre {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Tighter declaration & grammar tables so more C++ syntax fits on 375–390px */
+  .cppref-article table.t-dcl-begin {
+    font-size: 0.79rem;
+  }
+
+  .cppref-article table.t-dcl-begin td,
+  .cppref-article table.t-dcl-begin td.cppref-dcl-code-cell {
+    padding: 0.48rem 0.65rem;
+  }
+
+  .cppref-article table.t-dcl-begin > tbody > tr.t-dsc-header > td,
+  .cppref-article table.t-dcl-begin > tbody > tr.t-dcl-header > td,
+  .cppref-article table.t-dcl-begin > tbody > tr.t-dcl-h > td {
+    padding: 0.42rem 0.65rem;
+    font-size: 0.77rem;
+  }
+
+  .cppref-article table.t-dcl-begin td.cppref-dcl-num-cell {
+    padding: 0.42rem 0.45rem;
+    font-size: 0.72rem;
+  }
+
+  .cppref-article table.t-dcl-begin td.cppref-dcl-note-cell {
+    padding: 0.42rem 0.6rem 0.42rem 0.25rem;
+    font-size: 0.71rem;
+  }
+
+  .cppref-article table.t-sdsc-begin {
+    font-size: 0.8rem;
+  }
+
+  .cppref-article table.t-sdsc-begin tr.t-sdsc > td {
+    padding: 0.5rem 0.65rem;
+  }
+
+  .cppref-article table.t-sdsc-begin tr.t-sdsc > td:nth-child(2) {
+    padding: 0.42rem 0.45rem;
+    font-size: 0.72rem;
+  }
+
+  .cppref-article table.t-sdsc-begin tr.t-sdsc > td:nth-child(3) {
+    padding: 0.42rem 0.6rem 0.42rem 0.25rem;
+    font-size: 0.71rem;
+  }
+
+  /* Member summary & parameter tables */
+  .cppref-article table.t-dsc-begin {
+    font-size: 0.84rem;
+  }
+
+  .cppref-article table.t-dsc-begin td {
+    padding: 0.48rem 0.65rem;
+  }
+
+  .cppref-article table.t-dsc-begin > tbody > tr.t-dsc > td:first-child {
+    min-width: 8.2rem;
+    width: 36%;
+    font-size: 0.79rem;
+  }
+
+  .cppref-article table.t-par-begin > tbody > tr.t-par > td {
+    padding: 0.48rem 0.6rem;
+    font-size: 0.85rem;
+  }
+
+  .cppref-article table.t-par-begin > tbody > tr.t-par-hitem > td,
+  .cppref-article table.t-par-begin > tbody > tr.t-par-req > td {
+    padding: 0.44rem 0.65rem;
+    font-size: 0.83rem;
+  }
+
+  .cppref-article table.t-rev-begin > tbody > tr.t-rev > td {
+    padding: 0.48rem 0.65rem;
+  }
+
+  .cppref-article table.wikitable th,
+  .cppref-article table.dsctable th,
+  .cppref-article table.wikitable td,
+  .cppref-article table.dsctable td {
+    padding: 0.46rem 0.62rem;
+    font-size: 0.8rem;
+  }
+
+  /* Tighter numbered overload list indentation to reclaim mobile reading width */
+  .cppref-article .t-li1 {
+    padding-left: 2.55rem;
+  }
+
+  .cppref-article .t-li2 {
+    padding-left: 3.7rem;
+  }
+
+  .cppref-article .t-li3 {
+    padding-left: 4.85rem;
+  }
+
+  .cppref-article .t-li {
+    width: 2.15rem;
+    font-size: 0.76rem;
+  }
+
+  .cppref-article .t-li2 > .t-li {
+    left: 1.15rem;
+  }
+
+  .cppref-article .t-li3 > .t-li {
+    left: 2.3rem;
+  }
+
+  .cppref-article .cppref-code-shell pre,
+  .cppref-article .mw-highlight pre,
+  .cppref-article pre {
+    padding: 0.72rem 0.82rem;
+    font-size: 0.79rem;
+    line-height: 1.56;
+  }
+
+  .cppref-article .t-inherited,
+  .cppref-article .t-member {
+    padding: 0.72rem 0.85rem;
+  }
+}

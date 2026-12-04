@@ -574,7 +574,7 @@ function AssetOverviewBarChart({
 
   return (
     <ChartCard ref={root} role="group" aria-label={title} className={cn("w-full", className)} {...props}>
-      <div className="flex items-center justify-between gap-20">
+      <div className="flex items-center justify-between gap-3 sm:gap-4">
         {/* the padding keeps the descenders out of truncate's clip (the text styles have a line height of 1) */}
         <p className="typo-heading-01-semibold -my-0.5 min-w-0 flex-1 truncate py-0.5 text-fg-loud">{title}</p>
         <ChartButton corner="rounded" size="icon" aria-label="More options" onClick={onMoreClick} className={RING}>
@@ -689,10 +689,10 @@ function AssetOverviewBarChart({
             {/* Figma "X-Labels": equal cells 2px apart like the bars, each label centred in its cell */}
             <div aria-hidden className="flex gap-[2px]">
               {ticks.map((tick, k) => (
-                <span key={`${k}-${tick}`} data-slot="asset-overview-bar-chart-tick" className="flex min-w-0 flex-1 justify-center px-1 py-2">
+                <span key={`${k}-${tick}`} data-slot="asset-overview-bar-chart-tick" className="flex min-w-0 flex-1 justify-center px-0.5 py-1.5 sm:px-1 sm:py-2">
                   <span
                     className={cn(
-                      "typo-label-02-regular hug-w block whitespace-nowrap transition-colors duration-200",
+                      "typo-label-02-regular hug-w block whitespace-nowrap text-[10.5px] transition-colors duration-200 sm:text-xs",
                       k === activeTick ? "text-fg-loud" : "text-fg-soft",
                       k % every !== 0 && "invisible",
                     )}

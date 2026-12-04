@@ -297,7 +297,7 @@ export function QuickReferenceDirectory({
   return (
     <section aria-label="标准参考目录">
       {/* Compact control bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/75 px-6 py-3 sm:px-10">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border/75 px-4 py-3 sm:gap-3 sm:px-6 lg:px-10">
         {/* Track toggle */}
         <div
           role="tablist"
@@ -332,8 +332,8 @@ export function QuickReferenceDirectory({
         </div>
 
         {/* Inline directory filter + headers jump */}
-        <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-          <div className="relative flex items-center">
+        <div className="flex w-full items-center gap-3 sm:w-auto sm:gap-4">
+          <div className="relative flex min-w-0 flex-1 items-center sm:flex-none">
             <Search
               aria-hidden="true"
               className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground/70"
@@ -350,7 +350,7 @@ export function QuickReferenceDirectory({
               }}
               placeholder="筛选目录项…"
               aria-label="筛选当前目录项"
-              className="h-8 w-44 rounded-lg border border-border/85 bg-background pr-7 pl-8 text-xs text-foreground placeholder:text-muted-foreground/75 transition-colors focus:border-foreground/35 focus:outline-none sm:w-56"
+              className="h-8 w-full rounded-lg border border-border/85 bg-background pr-7 pl-8 text-xs text-foreground placeholder:text-muted-foreground/75 transition-colors focus:border-foreground/35 focus:outline-none sm:w-56"
             />
             {filter && (
               <button
@@ -366,7 +366,7 @@ export function QuickReferenceDirectory({
 
           <Link
             to="/headers"
-            className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
           >
             <span>全部 {headersCount} 个标头</span>
             <ArrowRight className="h-3.5 w-3.5" />
@@ -381,7 +381,7 @@ export function QuickReferenceDirectory({
             {visibleCategories.map((cat) => (
               <div
                 key={cat.id}
-                className="border-r border-b border-border/65 bg-background p-5 sm:p-6"
+                className="border-r border-b border-border/65 bg-background px-4 py-5 sm:p-6"
               >
                 {/* Cell title linking directly to domain index */}
                 <div className="flex items-baseline justify-between gap-2 pb-3 border-b border-border/50">

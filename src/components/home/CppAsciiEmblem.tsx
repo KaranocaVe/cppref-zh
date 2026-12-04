@@ -1055,7 +1055,7 @@ export function CppAsciiEmblem({ isDark, stageRef, anchorRef }: CppAsciiEmblemPr
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 z-[1] hidden lg:block"
+      className="pointer-events-none absolute inset-0 z-[1] hidden md:block"
     />
   );
 }

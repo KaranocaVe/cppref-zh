@@ -264,7 +264,7 @@ const Tree = forwardRef<HTMLDivElement, TreeViewProps>(
               {...props}
               type="multiple"
               value={expandedItems}
-              className="flex flex-col gap-1"
+              className="flex flex-col gap-1 pb-11"
               dir={dir as Direction}
             >
               {treeChildren}

@@ -66,7 +66,7 @@ function SupportPill({ raw }: { raw: string }) {
     <span
       title={raw}
       className={cn(
-        'inline-flex max-w-[148px] items-center truncate rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium leading-tight',
+        'inline-block min-w-0 max-w-full truncate rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium leading-tight md:max-w-[148px]',
         status === 'supported' &&
           'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
         status === 'partial' &&
@@ -87,7 +87,7 @@ function AnalyticsSkeleton() {
         <div className="h-8 w-56 animate-pulse rounded-md bg-muted" />
         <div className="mt-2.5 h-4 w-80 animate-pulse rounded bg-muted/70" />
       </div>
-      <div className="px-5 py-7 sm:px-8">
+      <div className="px-4 py-6 sm:px-8 sm:py-7">
         <div className="mb-10 grid grid-cols-1 gap-6 xl:grid-cols-2">
           <div className="mebius-tray">
             <div className="h-[460px] animate-pulse rounded-2xl bg-card/70" />
@@ -276,7 +276,7 @@ export function AnalyticsPage() {
           shadow={isDark ? '#18181b' : '#e4e4e7'}
           className="w-full"
         >
-          <div className="flex flex-col justify-between gap-3 px-5 py-7 sm:flex-row sm:items-end sm:px-8">
+          <div className="flex flex-col justify-between gap-3 px-4 py-6 sm:flex-row sm:items-end sm:px-8 sm:py-7">
             <div>
               <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-[28px]">
                 编译器支持与标准演进
@@ -299,7 +299,7 @@ export function AnalyticsPage() {
         </Canvas>
       </header>
 
-      <div className="px-5 py-7 sm:px-8">
+      <div className="px-4 py-6 sm:px-8 sm:py-7">
         {/* Single 2-Column Mebius Gallery Row */}
         <section
           aria-label="编译器支持与标准演进图表"
@@ -358,7 +358,7 @@ export function AnalyticsPage() {
         {/* Chart 2: Core Language vs Standard Library Evolution */}
         <div className="mebius-tray flex flex-col">
           <AssetOverviewBarChart
-            title="C++11 – C++26 特性与标头演进"
+            title="C++11–26 特性与标头演进"
             series={overviewConfig.series}
             periods={overviewConfig.periods}
             period={overviewPeriod}
@@ -505,9 +505,98 @@ export function AnalyticsPage() {
           </div>
         </div>
 
-        {/* Hairline Table */}
+        {/* Hairline Table (Desktop) + Mobile-Native Card List (< md) */}
         <div className="overflow-hidden rounded-xl border border-border/75 bg-background">
-          <div className="overflow-x-auto">
+          {/* Mobile-native card stack: all 4 compiler statuses visible at a glance with zero horizontal clipping */}
+          <div className="divide-y divide-border/60 md:hidden">
+            {paginatedProposals.length === 0 ? (
+              <div className="px-5 py-12 text-center text-xs text-muted-foreground">
+                未找到匹配的提案，尝试放宽筛选或清空搜索词。
+              </div>
+            ) : (
+              paginatedProposals.map((row, idx) => (
+                <article
+                  key={`m-${row.standard}-${row.paper ?? idx}-${row.name}`}
+                  className="space-y-2.5 px-4 py-3.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={cn(
+                          'rounded px-1.5 py-0.5 font-mono text-[11px] font-medium',
+                          row.standard === 'C++26' &&
+                            'bg-purple-500/12 text-purple-700 dark:text-purple-300',
+                          row.standard === 'C++23' &&
+                            'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
+                          row.standard === 'C++20' &&
+                            'bg-blue-500/12 text-blue-700 dark:text-blue-300',
+                        )}
+                      >
+                        {row.standard}
+                      </span>
+                      <span className="text-[11px] text-muted-foreground">
+                        {row.kind === 'core' ? '核心语言' : '标准库'}
+                      </span>
+                    </div>
+
+                    {row.paper &&
+                      (row.paperUrl ? (
+                        <a
+                          href={row.paperUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded border border-border/80 bg-background px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
+                        >
+                          <span>{formatPaperLabel(row.paper)}</span>
+                          <ExternalLink className="h-2.5 w-2.5" />
+                        </a>
+                      ) : (
+                        <span className="rounded border border-border/80 bg-background px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+                          {formatPaperLabel(row.paper)}
+                        </span>
+                      ))}
+                  </div>
+
+                  <div className="text-[13px] leading-snug font-medium text-foreground">
+                    {row.docSlug ? (
+                      <Link
+                        to={slugToRoute(row.docSlug)}
+                        className="group inline-flex items-start gap-1 transition-colors hover:text-primary"
+                      >
+                        <span>{row.name}</span>
+                        <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 opacity-55" />
+                      </Link>
+                    ) : (
+                      <span>{row.name}</span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                    {(
+                      [
+                        ['GCC', row.gcc],
+                        ['Clang', row.clang],
+                        ['MSVC', row.msvc],
+                        ['Apple', row.appleClang],
+                      ] as const
+                    ).map(([compiler, val]) => (
+                      <div
+                        key={compiler}
+                        className="flex min-w-0 items-center justify-between gap-1.5 rounded-lg border border-border/55 bg-secondary/20 px-2 py-1"
+                      >
+                        <span className="shrink-0 text-[10.5px] font-medium text-muted-foreground">
+                          {compiler}
+                        </span>
+                        <SupportPill raw={val} />
+                      </div>
+                    ))}
+                  </div>
+                </article>
+              ))
+            )}
+          </div>
+
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[820px] border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-border/75 bg-secondary/35 text-[11px] font-medium text-muted-foreground">

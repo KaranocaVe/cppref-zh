@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Github, Menu, Search, X } from 'lucide-react';
 import { AnimatedThemeToggler } from '@/components/ui/animated-theme-toggler';
@@ -32,8 +32,22 @@ export function SiteHeader() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
 
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen]);
+
   return (
-    <header className="sticky top-0 z-40 h-13 w-full border-b border-border/75 bg-background/85 backdrop-blur-md">
+    <>
+      <header className="sticky top-0 z-40 h-13 w-full border-b border-border/75 bg-background/85 backdrop-blur-md">
       <div className="mx-auto flex h-full max-w-[1380px] items-center justify-between gap-4 px-4 sm:px-6">
         {/* Left: Quiet Brand + Plain Text Navigation (CanvasUI / Magic UI style) */}
         <div className="flex items-center gap-7">
@@ -117,7 +131,7 @@ export function SiteHeader() {
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              className="group flex h-8 items-center gap-2 rounded-lg border border-border bg-secondary/50 px-2.5 text-xs text-muted-foreground transition-colors hover:border-foreground/25 hover:text-foreground sm:w-52 md:w-60"
+              className="group flex h-8 w-8 items-center justify-center gap-2 rounded-lg border border-border bg-secondary/50 px-0 text-xs text-muted-foreground transition-colors hover:border-foreground/25 hover:text-foreground sm:w-52 sm:justify-start sm:px-2.5 md:w-60"
               aria-label="打开全站搜索"
             >
               <Search className="h-3.5 w-3.5 shrink-0 opacity-70 group-hover:opacity-100" />
@@ -175,43 +189,91 @@ export function SiteHeader() {
             onClick={() => setMobileOpen((v) => !v)}
             className="flex h-8 w-8 items-center justify-center rounded-lg text-foreground hover:bg-secondary lg:hidden"
             aria-label="菜单"
+            aria-expanded={mobileOpen}
           >
             {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
         </div>
       </div>
-
-      {/* Mobile menu */}
-      {mobileOpen && (
-        <div className="border-b border-border bg-background px-4 py-3 lg:hidden">
-          <div className="flex flex-col gap-1">
-            {NAV_ITEMS.map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                onClick={() => setMobileOpen(false)}
-                className="rounded-lg px-3 py-2 text-sm text-foreground hover:bg-secondary"
-              >
-                {item.label}
-              </Link>
-            ))}
-            <div className="mt-2 flex items-center justify-between gap-2 border-t border-border pt-3">
-              <span className="text-xs text-muted-foreground">目标标准</span>
-              <div className="w-32">
-                <ParticleSelect
-                  items={STANDARD_ITEMS}
-                  value={standardFilter}
-                  onChange={(val) => setStandardFilter(val as CppStandardFilter)}
-                  mode="dither"
-                  particleSize={2}
-                  swatches
-                  ariaLabel="移动端标准版本"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </header>
+
+      {/* Mobile menu rendered outside backdrop-filter header so fixed backdrop spans full viewport */}
+      {mobileOpen && (
+        <>
+          <div
+            aria-hidden="true"
+            onClick={() => setMobileOpen(false)}
+            className="fixed inset-0 top-13 z-40 bg-black/40 backdrop-blur-[2px] lg:hidden"
+          />
+          <nav
+            aria-label="移动端主导航"
+            className="fixed inset-x-0 top-13 z-50 border-b border-border bg-background px-4 py-3 shadow-xl lg:hidden"
+          >
+            <div className="flex flex-col gap-0.5">
+              {NAV_ITEMS.map((item) => {
+                const active = item.matchPrefix
+                  ? location.pathname === item.matchPrefix ||
+                    location.pathname.startsWith(`${item.matchPrefix}/`)
+                  : location.pathname === item.to;
+                return (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    onClick={() => setMobileOpen(false)}
+                    className={cn(
+                      'rounded-lg px-3 py-2 text-sm transition-colors',
+                      active
+                        ? 'bg-secondary font-medium text-foreground'
+                        : 'text-muted-foreground hover:bg-secondary/70 hover:text-foreground',
+                    )}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+
+              <div className="mt-2 flex items-center justify-between gap-2 border-t border-border/80 pt-3">
+                <span className="text-xs text-muted-foreground">目标标准</span>
+                <div className="flex h-8 w-32 items-center">
+                  <ParticleSelect
+                    className="h-8 w-full"
+                    style={
+                      {
+                        '--ps-height': '32px',
+                        '--ps-radius': 'var(--radius-lg)',
+                        '--ps-font-size': '12px',
+                      } as React.CSSProperties
+                    }
+                    items={STANDARD_ITEMS}
+                    value={standardFilter}
+                    onChange={(val) => setStandardFilter(val as CppStandardFilter)}
+                    mode="dither"
+                    particleSize={2}
+                    spread={0.35}
+                    speed={1.3}
+                    swatches
+                    ariaLabel="移动端标准版本"
+                  />
+                </div>
+              </div>
+
+              <a
+                href="https://github.com/KaranocaVe/cppref-zh"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setMobileOpen(false)}
+                className="mt-1 flex items-center justify-between rounded-lg px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-secondary/70 hover:text-foreground sm:hidden"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Github className="h-3.5 w-3.5" />
+                  <span>GitHub 仓库</span>
+                </span>
+                <span aria-hidden="true">↗</span>
+              </a>
+            </div>
+          </nav>
+        </>
+      )}
+    </>
   );
 }

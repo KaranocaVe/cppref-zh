@@ -286,7 +286,7 @@ export function GlossaryPage() {
           shadow={isDark ? '#18181b' : '#e4e4e7'}
           className="w-full"
         >
-          <div className="px-5 py-7 sm:px-8">
+          <div className="px-4 py-6 sm:px-8 sm:py-7">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-[28px]">
                 中英双语术语词典
@@ -307,7 +307,7 @@ export function GlossaryPage() {
                     setQuery(e.target.value);
                     setActiveLetter(null);
                   }}
-                  placeholder="搜索英文术语、中文译名或释义（如 declarator、右值）…"
+                  placeholder="搜索英文术语、中文译名或释义…"
                   className="h-8.5 w-full rounded-lg border border-border/80 bg-background/95 pr-8 pl-8.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-foreground/40 focus:outline-none"
                 />
                 {query && (
@@ -350,18 +350,18 @@ export function GlossaryPage() {
         </Canvas>
       </header>
 
-      {/* Clean Sticky A–Z Alphabet Index Strip with subtle ProgressiveBlur feather */}
+      {/* Clean Sticky A–Z Alphabet Index Strip (single horizontal row on mobile to preserve reading space) */}
       <nav
         aria-label="术语字母索引"
-        className="sticky top-13 z-20 border-b border-border/60 bg-background/90 px-5 py-2 backdrop-blur-md sm:px-8"
+        className="sticky top-13 z-20 border-b border-border/60 bg-background/92 px-4 py-2 backdrop-blur-md sm:px-8"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-0.5">
+        <div className="flex items-center justify-between gap-2 md:flex-wrap">
+          <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-0.5 overflow-x-auto [scrollbar-width:none] md:flex-wrap md:overflow-visible [&::-webkit-scrollbar]:hidden">
             <button
               type="button"
               onClick={handleClearLetter}
               className={cn(
-                'h-6.5 cursor-pointer rounded px-2 text-xs font-medium transition-colors',
+                'h-6.5 shrink-0 cursor-pointer rounded px-2 text-xs font-medium transition-colors',
                 activeLetter === null
                   ? 'bg-foreground text-background'
                   : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
@@ -381,7 +381,7 @@ export function GlossaryPage() {
                   title={disabled ? `${letter}（无词条）` : `${letter}（${count} 条）`}
                   onClick={() => handleLetterClick(letter)}
                   className={cn(
-                    'flex h-6.5 w-6.5 items-center justify-center rounded font-mono text-xs font-medium transition-colors',
+                    'flex h-6.5 w-6.5 shrink-0 items-center justify-center rounded font-mono text-xs font-medium transition-colors',
                     disabled && 'cursor-not-allowed text-muted-foreground/25',
                     !disabled &&
                       !isPinned &&
@@ -395,19 +395,20 @@ export function GlossaryPage() {
             })}
           </div>
 
-          <div className="flex items-center gap-2 font-mono text-[11px] text-muted-foreground">
-            <span>
+          <div className="flex shrink-0 items-center gap-1.5 border-l border-border/60 pl-2 font-mono text-[11px] text-muted-foreground md:border-l-0 md:pl-0">
+            <span className="whitespace-nowrap">
               {activeLetter
-                ? `${groupedSections.reduce((sum, [, list]) => sum + list.length, 0)} / ${filteredTerms.length} 条`
+                ? `${groupedSections.reduce((sum, [, list]) => sum + list.length, 0)} / ${filteredTerms.length}`
                 : `${filteredTerms.length} 条`}
             </span>
             {activeLetter && (
               <button
                 type="button"
                 onClick={handleClearLetter}
+                aria-label="清除字母筛选"
                 className="inline-flex cursor-pointer items-center gap-1 rounded border border-border/80 bg-secondary/50 px-1.5 py-0.5 text-[11px] text-foreground transition-colors hover:border-foreground/30"
               >
-                仅 {activeLetter}
+                <span>{activeLetter}</span>
                 <X className="h-3 w-3" />
               </button>
             )}
@@ -423,7 +424,7 @@ export function GlossaryPage() {
       </nav>
 
       {/* 2-Column Editorial Dictionary Layout inside CanvasUI HeatmapReveal */}
-      <div ref={listTopRef} className="scroll-mt-28 px-5 pb-10 sm:px-8">
+      <div ref={listTopRef} className="scroll-mt-28 px-4 pb-10 sm:px-8">
         <HeatmapReveal
           loading={filtering}
           layer="overlay"
@@ -520,7 +521,7 @@ export function GlossaryPage() {
                                 'mt-0.5 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded border transition-all',
                                 isCopied
                                   ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 opacity-100 dark:text-emerald-400'
-                                  : 'border-border/75 bg-background text-muted-foreground opacity-0 group-hover:opacity-100 hover:border-foreground/30 hover:text-foreground focus-visible:opacity-100',
+                                  : 'border-border/75 bg-background text-muted-foreground opacity-60 hover:border-foreground/30 hover:text-foreground focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100',
                               )}
                             >
                               {isCopied ? (

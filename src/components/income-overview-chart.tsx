@@ -311,7 +311,7 @@ function IncomeOverviewChart({
       </div>
 
       <div className="flex flex-col items-start gap-2.5">
-        <p className="typo-label-03-medium hug-w whitespace-nowrap text-fg-normal">{totalLabel}</p>
+        <p className="typo-label-03-medium leading-snug text-fg-normal">{totalLabel}</p>
         <p ref={totalRef} className="typo-heading-04-semibold hug-w whitespace-nowrap text-fg-loud">
           {totalText}
         </p>

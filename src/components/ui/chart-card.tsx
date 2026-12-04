@@ -11,7 +11,7 @@ function ChartCard({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="chart-card"
       data-charts=""
-      className={cn("relative flex flex-col gap-6 overflow-hidden rounded-3xl bg-surface-white p-5 font-rounded text-fg-loud antialiased", className)}
+      className={cn("relative flex flex-col gap-5 overflow-hidden rounded-[20px] bg-surface-white p-4 font-rounded text-fg-loud antialiased sm:gap-6 sm:rounded-3xl sm:p-5", className)}
       {...props}
     />
   )

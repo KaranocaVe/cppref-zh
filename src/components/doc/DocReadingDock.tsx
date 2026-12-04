@@ -35,7 +35,7 @@ const DOCK_ACTION_CLASS =
   'flex h-full w-full cursor-pointer items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60';
 
 const TOOLTIP_CLASS =
-  'pointer-events-none absolute -top-9 left-1/2 z-40 max-w-[240px] -translate-x-1/2 translate-y-1 truncate rounded-md border border-border/85 bg-popover/95 px-2 py-1 text-[11px] font-medium leading-none text-popover-foreground opacity-0 shadow-md backdrop-blur-md transition-all duration-150 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100';
+  'pointer-events-none absolute -top-9 left-1/2 z-40 hidden max-w-[240px] -translate-x-1/2 translate-y-1 truncate rounded-md border border-border/85 bg-popover/95 px-2 py-1 text-[11px] font-medium leading-none text-popover-foreground opacity-0 shadow-md backdrop-blur-md transition-all duration-150 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 [@media(hover:hover)]:block';
 
 export function DocReadingDock({
   prev,
@@ -66,7 +66,7 @@ export function DocReadingDock({
   const nextLabel = next ? formatNavLabel(next.label) : undefined;
 
   return (
-    <div className="pointer-events-none fixed bottom-5 left-1/2 z-30 -translate-x-1/2">
+    <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 -translate-x-1/2 sm:bottom-5">
       <AnimatePresence>
         {visible && (
           <motion.div

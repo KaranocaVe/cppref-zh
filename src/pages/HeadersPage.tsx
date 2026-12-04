@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowUpRight,
   Check,
+  ChevronDown,
   Copy,
   FileCode2,
   FolderIcon,
@@ -324,6 +325,7 @@ export function HeadersPage() {
   const [stdFilter, setStdFilter] = useState<StdFilter>('ALL');
   const [activeGroup, setActiveGroup] = useState<string | null>(null);
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+  const [mobileTreeOpen, setMobileTreeOpen] = useState(false);
   const [copiedName, setCopiedName] = useState<string | null>(null);
 
   const [containerFamily, setContainerFamily] = useState<'all' | ContainerFamily>('all');
@@ -489,7 +491,7 @@ export function HeadersPage() {
           shadow={isDark ? '#18181b' : '#e4e4e7'}
           className="w-full"
         >
-          <div className="px-5 py-7 sm:px-8">
+          <div className="px-4 py-6 sm:px-8 sm:py-7">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-[28px]">
                 标准库标头与容器复杂度
@@ -615,7 +617,7 @@ export function HeadersPage() {
       </header>
 
       {/* Main Tab Body wrapped in CanvasUI HeatmapReveal */}
-      <div className="px-5 py-6 sm:px-8">
+      <div className="px-4 py-5 sm:px-8 sm:py-6">
         <HeatmapReveal
           loading={tabSwitching}
           layer="overlay"
@@ -628,9 +630,40 @@ export function HeadersPage() {
       {/* TAB 1: Headers Directory (Borderless Sticky FileTree + Hairline 3-Column Grid) */}
       {activeTab === 'headers' ? (
         <section aria-label="标准库标头目录" className="flex flex-col gap-6 lg:flex-row lg:items-start">
-          {/* Left Sticky Borderless Magic UI FileTree */}
+          {/* Left Sticky Borderless Magic UI FileTree (collapsible disclosure on mobile so header cards appear above the fold) */}
           <aside className="shrink-0 lg:sticky lg:top-[4.5rem] lg:w-64 lg:self-start lg:border-r lg:border-border/60 lg:pr-3">
-            <div className="mb-2 flex items-center justify-between px-1.5">
+            {/* Mobile compact disclosure trigger */}
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-border/75 bg-secondary/30 px-3 py-2 lg:hidden">
+              <button
+                type="button"
+                onClick={() => setMobileTreeOpen((v) => !v)}
+                aria-expanded={mobileTreeOpen}
+                className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left text-xs font-medium text-foreground"
+              >
+                <FolderIcon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                <span className="truncate">
+                  {activeGroup ? `领域：${activeGroup}` : `按领域浏览（${treeGrouped.length} 类）`}
+                </span>
+                <ChevronDown
+                  className={cn(
+                    'ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform',
+                    mobileTreeOpen && 'rotate-180',
+                  )}
+                />
+              </button>
+              {activeGroup && (
+                <button
+                  type="button"
+                  onClick={() => setActiveGroup(null)}
+                  className="shrink-0 cursor-pointer border-l border-border/80 pl-2 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                >
+                  全部
+                </button>
+              )}
+            </div>
+
+            {/* Desktop rail heading */}
+            <div className="mb-2 hidden items-center justify-between px-1.5 lg:flex">
               <span className="text-[11px] font-medium text-muted-foreground">按领域浏览</span>
               {activeGroup && (
                 <button
@@ -643,14 +676,19 @@ export function HeadersPage() {
               )}
             </div>
 
-            <div className="relative h-[320px] lg:h-[calc(100vh-11.5rem)] lg:max-h-[680px]">
+            <div
+              className={cn(
+                'relative mt-2 h-[300px] rounded-xl border border-border/75 bg-background/60 py-1.5 lg:mt-0 lg:block lg:h-[calc(100vh-11.5rem)] lg:max-h-[680px] lg:rounded-none lg:border-0 lg:bg-transparent lg:py-0',
+                mobileTreeOpen ? 'block' : 'hidden',
+              )}
+            >
               <Tree
                 initialExpandedItems={initialExpanded}
                 initialSelectedId={selectedSlug ?? undefined}
                 indicator
                 openIcon={<FolderOpenIcon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
                 closeIcon={<FolderIcon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
-                className="h-full pb-9 [&_[data-radix-scroll-area-viewport]>div]:block!"
+                className="h-full [&_[data-radix-scroll-area-viewport]>div]:block!"
               >
                 {treeGrouped.map(([group, items]) => (
                   <Folder
@@ -983,7 +1021,9 @@ export function HeadersPage() {
               <table className="w-full min-w-[1000px] border-collapse text-left text-xs">
                 <thead>
                   <tr className="border-b border-border/75 bg-secondary/35 text-[11px] font-medium text-muted-foreground">
-                    <th className="py-2.5 pr-3 pl-4">容器 / 标头</th>
+                    <th className="sticky left-0 z-10 border-r border-border/60 bg-secondary/95 py-2.5 pr-3 pl-4 backdrop-blur-sm lg:static lg:border-r-0 lg:bg-transparent">
+                      容器 / 标头
+                    </th>
                     <th className="px-3 py-2.5">随机访问</th>
                     <th className="px-3 py-2.5">头部增删</th>
                     <th className="px-3 py-2.5">尾部增删</th>
@@ -1000,12 +1040,18 @@ export function HeadersPage() {
                       <tr
                         key={c.name}
                         onMouseEnter={() => setHoveredContainer(c.name)}
+                        onClick={() => setHoveredContainer(c.name)}
                         className={cn(
                           'transition-colors',
                           focused ? 'bg-secondary/35' : 'hover:bg-secondary/20',
                         )}
                       >
-                        <td className="py-3 pr-3 pl-4 whitespace-nowrap">
+                        <td
+                          className={cn(
+                            'sticky left-0 z-10 border-r border-border/60 py-3 pr-3 pl-4 whitespace-nowrap lg:static lg:border-r-0 lg:bg-transparent',
+                            focused ? 'bg-secondary/95' : 'bg-background/95',
+                          )}
+                        >
                           <Link
                             to={slugToRoute(c.slug)}
                             className="group inline-flex items-center gap-1 font-mono text-[13px] font-semibold text-foreground transition-colors hover:text-primary"

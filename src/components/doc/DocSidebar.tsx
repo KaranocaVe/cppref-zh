@@ -270,11 +270,55 @@ export function DocSidebar({
 
   const resolvedMenu: NavMenu | null = useMemo(() => {
     if (!navMenus) return null;
-    if (selectedMenuId && navMenus[selectedMenuId]) return navMenus[selectedMenuId];
-    if (activeMenuId && navMenus[activeMenuId]) return navMenus[activeMenuId];
-    const fallbackId = pageLang === 'c' ? 'm1' : 'm52';
-    return navMenus[fallbackId] ?? null;
+    const raw =
+      (selectedMenuId && navMenus[selectedMenuId]) ||
+      (activeMenuId && navMenus[activeMenuId]) ||
+      navMenus[pageLang === 'c' ? 'm1' : 'm52'] ||
+      null;
+    if (!raw) return null;
+
+    // Deduplicate nested cppreference sub-tables: parent sections (e.g. 成员函数)
+    // often include copies of items that belong to subsequent specific sub-sections
+    // (e.g. 元素访问 / 迭代器 / 容量 / 修改器) as well as their section-anchor headers.
+    const subHeadings = new Set(raw.sections.map((s) => s.heading).filter(Boolean));
+    const laterItemKeys = new Set<string>();
+    const dedupedSections: NavMenu['sections'] = [];
+
+    for (let i = raw.sections.length - 1; i >= 0; i--) {
+      const sec = raw.sections[i];
+      const seenInSec = new Set<string>();
+      const kept: NavMenu['sections'][number]['items'] = [];
+      for (const item of sec.items) {
+        const normSlug = normalizeSlug(item.slug);
+        const key = `${normSlug}::${item.label}`;
+        if (laterItemKeys.has(key) || seenInSec.has(key)) continue;
+        if (subHeadings.has(item.label) && item.label !== sec.heading) continue;
+        seenInSec.add(key);
+        kept.push(item);
+      }
+      for (const item of kept) {
+        laterItemKeys.add(`${normalizeSlug(item.slug)}::${item.label}`);
+      }
+      if (kept.length > 0) {
+        dedupedSections.unshift({ ...sec, items: kept });
+      }
+    }
+
+    return { ...raw, sections: dedupedSections };
   }, [navMenus, selectedMenuId, activeMenuId, pageLang]);
+
+  // Track slug frequency so in-page anchor groups sharing a page slug don't all light up active at once
+  const menuSlugCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    if (!resolvedMenu) return counts;
+    for (const sec of resolvedMenu.sections) {
+      for (const item of sec.items) {
+        const s = normalizeSlug(item.slug);
+        counts.set(s, (counts.get(s) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [resolvedMenu]);
 
   const normalizedQuery = filter.trim().toLowerCase();
 
@@ -543,7 +587,9 @@ export function DocSidebar({
                             <ul className={cn('space-y-0.5', section.heading && 'mt-0.5')}>
                               {section.items.map((item, itemIdx) => {
                                 const itemSlug = normalizeSlug(item.slug);
-                                const isActive = itemSlug === currentSlug;
+                                const isActive =
+                                  itemSlug === currentSlug &&
+                                  (menuSlugCounts.get(itemSlug) ?? 0) === 1;
                                 const isDimmed = isSinceNewerThanFilter(
                                   item.since,
                                   standardFilter,
@@ -666,7 +712,7 @@ export function DocSidebar({
                             }
                             aria-label={`取消收藏 ${bm.title}`}
                             title="取消收藏"
-                            className="shrink-0 cursor-pointer rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100"
+                            className="shrink-0 cursor-pointer rounded p-1 text-muted-foreground opacity-65 transition-opacity hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100"
                           >
                             <X className="h-3 w-3" />
                           </button>

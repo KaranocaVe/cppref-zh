@@ -320,7 +320,7 @@ export function DocPage() {
       {/* Magic UI ScrollProgress pinned cleanly right beneath sticky 52px header */}
       <ScrollProgress className="top-[52px] z-30 h-[1.5px] bg-none bg-foreground/70 dark:bg-primary" />
 
-      <div className="mx-auto flex max-w-[1380px] items-start gap-8 px-4 pt-6 pb-24 sm:px-6">
+      <div className="mx-auto flex max-w-[1380px] items-start gap-8 px-4 pt-4 pb-24 sm:px-6 sm:pt-6">
         {/* Sticky Borderless Left Navigation Rail */}
         <DocSidebar
           currentSlug={slug}
@@ -350,7 +350,9 @@ export function DocPage() {
               <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
                 <Button type="button" size="sm" onClick={() => setSearchOpen(true)}>
                   <Search className="h-3.5 w-3.5" />
-                  <span>搜索全站文档 (⌘K)</span>
+                  <span>
+                    搜索全站文档<span className="hidden sm:inline"> (⌘K)</span>
+                  </span>
                 </Button>
                 <Button variant="outline" size="sm" asChild>
                   <Link to="/doc/cpp">
@@ -414,14 +416,14 @@ export function DocPage() {
                               {crumb.slug && !isCurrent ? (
                                 <Link
                                   to={slugToRoute(crumb.slug)}
-                                  className="max-w-[180px] truncate transition-colors hover:text-foreground"
+                                  className="max-w-[130px] truncate transition-colors hover:text-foreground sm:max-w-[180px]"
                                 >
                                   {crumb.label}
                                 </Link>
                               ) : (
                                 <span
                                   className={cn(
-                                    'max-w-[200px] truncate',
+                                    'max-w-[150px] truncate sm:max-w-[200px]',
                                     isCurrent && 'font-medium text-foreground',
                                   )}
                                 >
@@ -457,9 +459,9 @@ export function DocPage() {
                       </button>
                     </div>
 
-                    {/* Title + Compact Monochrome Utility Bar */}
-                    <div className="flex flex-wrap items-start justify-between gap-4">
-                      <h1 className="min-w-0 flex-1 text-2xl font-semibold tracking-tight break-words text-foreground sm:text-[28px] sm:leading-tight">
+                    {/* Title + Compact Monochrome Utility Bar (stacked cleanly on mobile so long template titles never crush mid-word) */}
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                      <h1 className="min-w-0 flex-1 text-[21px] leading-snug font-semibold tracking-tight break-words text-foreground sm:text-[28px] sm:leading-tight">
                         {page.title}
                       </h1>
 
