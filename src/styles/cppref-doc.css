@@ -1,0 +1,781 @@
+/* ==========================================================================
+   C++Ref 中文 · Modern Semantic Stylesheet for cppreference 2026.05 Archive
+   Transforms MediaWiki / Cppreference2 markup into a Swiss-editorial dual-theme
+   technical manual with live C++ standard version filtering.
+   ========================================================================== */
+
+/* Dark mode overrides for Mebius Design Charts ([data-charts]) */
+.dark [data-charts],
+.dark :where(:root) {
+  --surface-white: #11141b;
+  --surface-base: #191e29;
+  --surface-disable: #161b26;
+  --surface-soft: #1f2533;
+  --surface-subdued: #2a3142;
+  --surface-loud: #eceef4;
+  --surface-muted: #232a38;
+  --surface-popup: #0b0e14;
+  --fg-loud: #f1f4fa;
+  --fg-normal: #a9b2c3;
+  --fg-soft: #7b8498;
+  --fg-disable: #3a4254;
+  --fg-white: #ffffff;
+  --border-soft: #222836;
+  --border-sub: #2e3648;
+  --border-white: #11141b;
+  --border-loud: #e2e8f0;
+  --border-normal: #374151;
+  --icon-loud: #f1f4fa;
+  --icon-normal: #a9b2c3;
+  --icon-soft: #64748b;
+  --icon-disable: #334155;
+  --primary-blue-50: #112240;
+  --primary-green-50: #0d2b1c;
+  --primary-orange-50: #2f1a0d;
+  --primary-purple-50: #231438;
+  --primary-yellow-50: #2c230c;
+  --error-50: #331418;
+}
+
+.dark [data-charts] {
+  border: 1px solid var(--border);
+}
+
+[data-charts] {
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+}
+
+/* CanvasUI ParticleSelect seamless token binding */
+.cui-ps {
+  --ps-bg: var(--popover);
+  --ps-fg: var(--popover-foreground);
+  --ps-muted: var(--muted-foreground);
+  --ps-border: var(--border);
+  --ps-ring: var(--ring);
+  --ps-radius: 0.625rem;
+  --ps-height: 2.125rem;
+  --ps-font: var(--font-sans);
+}
+
+/* ==========================================================================
+   Article Prose & Typography
+   ========================================================================== */
+.cppref-article {
+  color: var(--foreground);
+  font-size: 0.96rem;
+  line-height: 1.78;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.cppref-article > p,
+.cppref-article p {
+  margin-top: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.cppref-article h2,
+.cppref-article h3,
+.cppref-article h4 {
+  scroll-margin-top: 5.5rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--foreground);
+}
+
+.cppref-article h2 {
+  font-size: 1.38rem;
+  margin-top: 2.4rem;
+  margin-bottom: 0.9rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.cppref-article h3 {
+  font-size: 1.15rem;
+  margin-top: 1.9rem;
+  margin-bottom: 0.7rem;
+  padding: 0;
+}
+
+.cppref-article h4 {
+  font-size: 1rem;
+  margin-top: 1.35rem;
+  margin-bottom: 0.5rem;
+}
+
+.cppref-article a {
+  color: var(--primary);
+  text-decoration: none;
+  text-underline-offset: 3px;
+  transition: color 0.15s ease, opacity 0.15s ease;
+}
+
+.cppref-article a:hover {
+  text-decoration: underline;
+}
+
+.cppref-article a.new {
+  color: var(--muted-foreground);
+  text-decoration: underline dotted;
+}
+
+.cppref-article ul,
+.cppref-article ol {
+  margin: 0.75rem 0;
+  padding-left: 1.5rem;
+}
+
+.cppref-article ul {
+  list-style-type: disc;
+}
+
+.cppref-article ol {
+  list-style-type: decimal;
+}
+
+.cppref-article li {
+  margin-top: 0.35rem;
+  margin-bottom: 0.35rem;
+}
+
+.cppref-article dl {
+  margin: 0.75rem 0;
+}
+
+.cppref-article dt {
+  font-weight: 600;
+  margin-top: 0.75rem;
+}
+
+.cppref-article dd {
+  margin-left: 1.25rem;
+  color: var(--muted-foreground);
+}
+
+/* Inline code & identifiers */
+.cppref-article code,
+.cppref-article tt,
+.cppref-article .t-c,
+.cppref-article .t-lc {
+  font-family: var(--font-mono);
+  font-size: 0.87em;
+}
+
+.cppref-article :not(pre) > code,
+.cppref-article tt,
+.cppref-article .t-lc {
+  background: var(--secondary);
+  color: var(--foreground);
+  padding: 0.12em 0.4em;
+  border-radius: 0.35rem;
+  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+}
+
+.cppref-article .t-c {
+  background: var(--secondary);
+  padding: 0.1em 0.38em;
+  border-radius: 0.35rem;
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  display: inline;
+}
+
+.cppref-article .t-c > code,
+.cppref-article td .t-c > code,
+.cppref-article .t-dcl .mw-highlight,
+.cppref-article .t-dcl code {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+}
+
+.cppref-article .t-spar {
+  font-style: italic;
+  font-family: var(--font-mono);
+  color: color-mix(in srgb, var(--primary) 85%, var(--foreground));
+}
+
+/* ==========================================================================
+   Declaration Signature Tables (.t-dcl-begin)
+   ========================================================================== */
+.cppref-article .cppref-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 1.15rem 0;
+  border-radius: 0.85rem;
+  border: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.03);
+}
+
+.cppref-article table.t-dcl-begin {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.cppref-article table.t-dcl-begin td {
+  padding: 0.55rem 0.9rem;
+  vertical-align: top;
+}
+
+.cppref-article table.t-dcl-begin > tbody > tr.t-dsc-header > td,
+.cppref-article table.t-dcl-begin > tr.t-dsc-header > td {
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 0.83rem;
+  padding: 0.5rem 0.95rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.cppref-article table.t-dcl-begin > tbody > tr.t-dcl > td:first-child,
+.cppref-article table.t-dcl-begin > tbody > tr.t-dcl-h > td:first-child {
+  font-family: var(--font-mono);
+  line-height: 1.58;
+  width: 100%;
+}
+
+.cppref-article table.t-dcl-begin > tbody > tr.t-dcl > td:nth-child(2) {
+  white-space: nowrap;
+  color: var(--muted-foreground);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  text-align: center;
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+}
+
+.cppref-article table.t-dcl-begin > tbody > tr.t-dcl > td:nth-child(3) {
+  white-space: nowrap;
+  text-align: right;
+  font-size: 0.78rem;
+}
+
+.cppref-article table.t-dcl-begin tr.t-dcl + tr.t-dcl td {
+  border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+}
+
+.cppref-article table.t-dcl-begin tr.t-dcl-sep td {
+  padding: 0;
+  height: 1px;
+  background: var(--border);
+}
+
+.cppref-article table.t-dcl-begin .mw-highlight,
+.cppref-article table.t-dcl-begin pre {
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.cppref-article .t-dcl-h {
+  background: color-mix(in srgb, var(--muted) 60%, transparent);
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   Member & Symbol Description Tables (.t-dsc-begin)
+   ========================================================================== */
+.cppref-article table.t-dsc-begin {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.91rem;
+}
+
+.cppref-article table.t-dsc-begin td {
+  padding: 0.55rem 0.9rem;
+  vertical-align: top;
+  border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+}
+
+.cppref-article table.t-dsc-begin tr:first-child td {
+  border-top: none;
+}
+
+.cppref-article table.t-dsc-begin tr.t-dsc-hitem td,
+.cppref-article table.t-dsc-begin tr.t-dsc-h td {
+  background: var(--muted);
+  color: var(--foreground);
+  font-weight: 600;
+  font-size: 0.84rem;
+  padding: 0.45rem 0.9rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.cppref-article table.t-dsc-begin tr.t-dsc:hover td {
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.cppref-article table.t-dsc-begin > tbody > tr.t-dsc > td:first-child {
+  min-width: 11rem;
+  width: 32%;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+}
+
+.cppref-article .t-dsc-member-div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.cppref-article .t-dsc-small {
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+
+.cppref-article .t-lines {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+/* ==========================================================================
+   Parameter Lists (.t-par-begin) & Numbered Complexity Notes (.t-li1)
+   ========================================================================== */
+.cppref-article table.t-par-begin {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.cppref-article table.t-par-begin > tbody > tr.t-par > td {
+  padding: 0.6rem 0.85rem;
+  vertical-align: top;
+  border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+}
+
+.cppref-article table.t-par-begin > tbody > tr.t-par:first-child > td {
+  border-top: none;
+}
+
+.cppref-article table.t-par-begin > tbody > tr.t-par > td:first-child {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--primary);
+  white-space: nowrap;
+  width: 1%;
+}
+
+.cppref-article table.t-par-begin > tbody > tr.t-par > td:nth-child(2) {
+  color: var(--muted-foreground);
+  padding-left: 0.25rem;
+  padding-right: 0.25rem;
+  width: 1%;
+}
+
+.cppref-article table.t-par-begin > tbody > tr.t-par > td:nth-child(3) {
+  white-space: normal;
+  word-break: break-word;
+}
+
+.cppref-article .t-li1,
+.cppref-article .t-li2 {
+  position: relative;
+  padding-left: 2.35rem;
+  margin: 0.5rem 0;
+}
+
+.cppref-article .t-li {
+  position: absolute;
+  left: 0;
+  top: 0.05rem;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+
+/* ==========================================================================
+   Version Revision Tables (.t-rev-begin, .t-rev-inl)
+   ========================================================================== */
+.cppref-article table.t-rev-begin {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.75rem 0;
+  border-left: 3px solid color-mix(in srgb, var(--primary) 55%, transparent);
+  background: color-mix(in srgb, var(--muted) 35%, transparent);
+  border-radius: 0 0.65rem 0.65rem 0;
+}
+
+.cppref-article table.t-rev-begin > tbody > tr.t-rev > td {
+  padding: 0.55rem 0.85rem;
+  vertical-align: top;
+  white-space: normal;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-weight: 400;
+}
+
+.cppref-article table.t-rev-begin > tbody > tr.t-rev + tr.t-rev > td {
+  border-top: 1px dashed var(--border);
+}
+
+.cppref-article table.t-rev-begin > tbody > tr.t-rev > td:last-child {
+  white-space: nowrap;
+  text-align: right;
+  font-size: 0.78rem;
+  width: 1%;
+}
+
+.cppref-article .t-rev-inl {
+  display: inline;
+  padding: 0.05rem 0.25rem;
+  border-radius: 0.35rem;
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+/* ==========================================================================
+   Standard Version Pill Badges (.t-mark-rev, .t-mark)
+   ========================================================================== */
+.cppref-article .t-mark,
+.cppref-article .t-mark-rev {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.35;
+  padding: 0.08rem 0.42rem;
+  border-radius: 9999px;
+  vertical-align: baseline;
+  margin-left: 0.25rem;
+  white-space: nowrap;
+  background: var(--secondary);
+  color: var(--muted-foreground);
+  border: 1px solid var(--border);
+}
+
+.cppref-article .t-since-cxx11.t-mark-rev {
+  background: rgb(14 165 233 / 0.12);
+  color: #0369a1;
+  border-color: rgb(14 165 233 / 0.28);
+}
+.dark .cppref-article .t-since-cxx11.t-mark-rev {
+  color: #7dd3fc;
+}
+
+.cppref-article .t-since-cxx14.t-mark-rev {
+  background: rgb(6 182 212 / 0.12);
+  color: #0e7490;
+  border-color: rgb(6 182 212 / 0.28);
+}
+.dark .cppref-article .t-since-cxx14.t-mark-rev {
+  color: #67e8f9;
+}
+
+.cppref-article .t-since-cxx17.t-mark-rev {
+  background: rgb(20 184 166 / 0.12);
+  color: #0f766e;
+  border-color: rgb(20 184 166 / 0.28);
+}
+.dark .cppref-article .t-since-cxx17.t-mark-rev {
+  color: #5eead4;
+}
+
+.cppref-article .t-since-cxx20.t-mark-rev {
+  background: rgb(99 102 241 / 0.12);
+  color: #4338ca;
+  border-color: rgb(99 102 241 / 0.3);
+}
+.dark .cppref-article .t-since-cxx20.t-mark-rev {
+  color: #a5b4fc;
+}
+
+.cppref-article .t-since-cxx23.t-mark-rev {
+  background: rgb(16 185 129 / 0.13);
+  color: #047857;
+  border-color: rgb(16 185 129 / 0.32);
+}
+.dark .cppref-article .t-since-cxx23.t-mark-rev {
+  color: #6ee7b7;
+}
+
+.cppref-article .t-since-cxx26.t-mark-rev {
+  background: rgb(168 85 247 / 0.13);
+  color: #7e22ce;
+  border-color: rgb(168 85 247 / 0.32);
+}
+.dark .cppref-article .t-since-cxx26.t-mark-rev {
+  color: #d8b4fe;
+}
+
+.cppref-article .t-until-cxx11.t-mark-rev,
+.cppref-article .t-until-cxx14.t-mark-rev,
+.cppref-article .t-until-cxx17.t-mark-rev,
+.cppref-article .t-until-cxx20.t-mark-rev,
+.cppref-article .t-until-cxx23.t-mark-rev,
+.cppref-article .t-until-cxx26.t-mark-rev {
+  background: rgb(244 63 94 / 0.11);
+  color: #be123c;
+  border-color: rgb(244 63 94 / 0.28);
+}
+.dark .cppref-article .t-until-cxx11.t-mark-rev,
+.dark .cppref-article .t-until-cxx14.t-mark-rev,
+.dark .cppref-article .t-until-cxx17.t-mark-rev,
+.dark .cppref-article .t-until-cxx20.t-mark-rev,
+.dark .cppref-article .t-until-cxx23.t-mark-rev,
+.dark .cppref-article .t-until-cxx26.t-mark-rev {
+  color: #fda4af;
+}
+
+/* ==========================================================================
+   Live C++ Standard Filter (Driven by CanvasUI ParticleSelect!)
+   Dims rows/items introduced AFTER the user's selected target standard,
+   and softly highlights items introduced IN the selected standard.
+   ========================================================================== */
+.cppref-article[data-std-filter="cxx98"] tr:has(.t-since-cxx11),
+.cppref-article[data-std-filter="cxx98"] tr:has(.t-since-cxx14),
+.cppref-article[data-std-filter="cxx98"] tr:has(.t-since-cxx17),
+.cppref-article[data-std-filter="cxx98"] tr:has(.t-since-cxx20),
+.cppref-article[data-std-filter="cxx98"] tr:has(.t-since-cxx23),
+.cppref-article[data-std-filter="cxx98"] tr:has(.t-since-cxx26),
+.cppref-article[data-std-filter="cxx11"] tr:has(.t-since-cxx14),
+.cppref-article[data-std-filter="cxx11"] tr:has(.t-since-cxx17),
+.cppref-article[data-std-filter="cxx11"] tr:has(.t-since-cxx20),
+.cppref-article[data-std-filter="cxx11"] tr:has(.t-since-cxx23),
+.cppref-article[data-std-filter="cxx11"] tr:has(.t-since-cxx26),
+.cppref-article[data-std-filter="cxx14"] tr:has(.t-since-cxx17),
+.cppref-article[data-std-filter="cxx14"] tr:has(.t-since-cxx20),
+.cppref-article[data-std-filter="cxx14"] tr:has(.t-since-cxx23),
+.cppref-article[data-std-filter="cxx14"] tr:has(.t-since-cxx26),
+.cppref-article[data-std-filter="cxx17"] tr:has(.t-since-cxx20),
+.cppref-article[data-std-filter="cxx17"] tr:has(.t-since-cxx23),
+.cppref-article[data-std-filter="cxx17"] tr:has(.t-since-cxx26),
+.cppref-article[data-std-filter="cxx20"] tr:has(.t-since-cxx23),
+.cppref-article[data-std-filter="cxx20"] tr:has(.t-since-cxx26),
+.cppref-article[data-std-filter="cxx23"] tr:has(.t-since-cxx26) {
+  opacity: 0.34;
+  transition: opacity 0.2s ease;
+}
+
+.cppref-article[data-std-filter]:not([data-std-filter="all"]) tr:hover {
+  opacity: 0.96 !important;
+}
+
+.cppref-article[data-std-filter="cxx11"] tr:has(.t-since-cxx11):not(:has(.t-since-cxx14)):not(:has(.t-since-cxx17)):not(:has(.t-since-cxx20)),
+.cppref-article[data-std-filter="cxx14"] tr:has(.t-since-cxx14),
+.cppref-article[data-std-filter="cxx17"] tr:has(.t-since-cxx17),
+.cppref-article[data-std-filter="cxx20"] tr:has(.t-since-cxx20),
+.cppref-article[data-std-filter="cxx23"] tr:has(.t-since-cxx23),
+.cppref-article[data-std-filter="cxx26"] tr:has(.t-since-cxx26) {
+  background: color-mix(in srgb, var(--primary) 7%, transparent);
+}
+
+/* ==========================================================================
+   Wikitable & Compiler Support Status Tables
+   ========================================================================== */
+.cppref-article table.wikitable,
+.cppref-article table.dsctable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.87rem;
+}
+
+.cppref-article table.wikitable th,
+.cppref-article table.dsctable th {
+  background: var(--muted);
+  color: var(--foreground);
+  font-weight: 600;
+  text-align: left;
+  padding: 0.6rem 0.85rem;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.cppref-article table.wikitable td,
+.cppref-article table.dsctable td {
+  padding: 0.55rem 0.85rem;
+  border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+  vertical-align: top;
+}
+
+.cppref-article td.table-yes {
+  background: rgb(16 185 129 / 0.14) !important;
+  color: #065f46 !important;
+  font-weight: 600;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+.dark .cppref-article td.table-yes {
+  background: rgb(16 185 129 / 0.18) !important;
+  color: #6ee7b7 !important;
+}
+
+.cppref-article td.table-partial {
+  background: rgb(245 158 11 / 0.15) !important;
+  color: #92400e !important;
+  font-weight: 600;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+.dark .cppref-article td.table-partial {
+  background: rgb(245 158 11 / 0.2) !important;
+  color: #fcd34d !important;
+}
+
+.cppref-article td.table-no {
+  background: rgb(244 63 94 / 0.11) !important;
+  color: #9f1239 !important;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+.dark .cppref-article td.table-no {
+  background: rgb(244 63 94 / 0.16) !important;
+  color: #fda4af !important;
+}
+
+/* ==========================================================================
+   Code Blocks, Examples & Dual-Theme Pygments Syntax Highlighting
+   ========================================================================== */
+.cppref-article .t-example {
+  margin: 1.3rem 0;
+}
+
+.cppref-article .cppref-code-shell {
+  position: relative;
+  margin: 1rem 0;
+  border-radius: 0.85rem;
+  border: 1px solid var(--border);
+  background: #f8fafc;
+  overflow: hidden;
+}
+
+.dark .cppref-article .cppref-code-shell {
+  background: #0d1117;
+  border-color: #212836;
+}
+
+.cppref-article .cppref-code-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.42rem 0.85rem;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--muted) 65%, transparent);
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+
+.cppref-article .cppref-code-shell pre,
+.cppref-article .mw-highlight pre,
+.cppref-article pre {
+  margin: 0;
+  padding: 0.95rem 1.1rem;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  line-height: 1.62;
+  background: transparent;
+}
+
+.cppref-article pre.text {
+  background: color-mix(in srgb, var(--muted) 70%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  margin-top: 0.5rem;
+  color: var(--muted-foreground);
+}
+
+/* Pygments Light Theme (Crisp Editorial IDE) */
+.cppref-article .mw-highlight .k,
+.cppref-article .mw-highlight .kc,
+.cppref-article .mw-highlight .kd,
+.cppref-article .mw-highlight .kn,
+.cppref-article .mw-highlight .kp,
+.cppref-article .mw-highlight .kr { color: #cf222e; font-weight: 500; }
+.cppref-article .mw-highlight .kt { color: #0550ae; font-weight: 500; }
+.cppref-article .mw-highlight .nc,
+.cppref-article .mw-highlight .nn { color: #8250df; }
+.cppref-article .mw-highlight .nf { color: #6639ba; }
+.cppref-article .mw-highlight .s,
+.cppref-article .mw-highlight .s1,
+.cppref-article .mw-highlight .s2,
+.cppref-article .mw-highlight .sc,
+.cppref-article .mw-highlight .sa,
+.cppref-article .mw-highlight .se { color: #0a3069; }
+.cppref-article .mw-highlight .c,
+.cppref-article .mw-highlight .c1,
+.cppref-article .mw-highlight .cm { color: #6e7781; font-style: italic; }
+.cppref-article .mw-highlight .cp,
+.cppref-article .mw-highlight .cpf { color: #116329; }
+.cppref-article .mw-highlight .m,
+.cppref-article .mw-highlight .mi,
+.cppref-article .mw-highlight .mf,
+.cppref-article .mw-highlight .mh,
+.cppref-article .mw-highlight .mo { color: #0550ae; }
+.cppref-article .mw-highlight .o,
+.cppref-article .mw-highlight .p { color: #4b5563; }
+
+/* Pygments Dark Theme (Tokyo Night / One Dark Pro inspired) */
+.dark .cppref-article .mw-highlight .k,
+.dark .cppref-article .mw-highlight .kc,
+.dark .cppref-article .mw-highlight .kd,
+.dark .cppref-article .mw-highlight .kn,
+.dark .cppref-article .mw-highlight .kp,
+.dark .cppref-article .mw-highlight .kr { color: #ff7b72; }
+.dark .cppref-article .mw-highlight .kt { color: #79c0ff; }
+.dark .cppref-article .mw-highlight .nc,
+.dark .cppref-article .mw-highlight .nn { color: #d2a8ff; }
+.dark .cppref-article .mw-highlight .nf { color: #d2a8ff; }
+.dark .cppref-article .mw-highlight .s,
+.dark .cppref-article .mw-highlight .s1,
+.dark .cppref-article .mw-highlight .s2,
+.dark .cppref-article .mw-highlight .sc,
+.dark .cppref-article .mw-highlight .sa,
+.dark .cppref-article .mw-highlight .se { color: #a5d6ff; }
+.dark .cppref-article .mw-highlight .c,
+.dark .cppref-article .mw-highlight .c1,
+.dark .cppref-article .mw-highlight .cm { color: #8b949e; font-style: italic; }
+.dark .cppref-article .mw-highlight .cp,
+.dark .cppref-article .mw-highlight .cpf { color: #7ee787; }
+.dark .cppref-article .mw-highlight .m,
+.dark .cppref-article .mw-highlight .mi,
+.dark .cppref-article .mw-highlight .mf,
+.dark .cppref-article .mw-highlight .mh,
+.dark .cppref-article .mw-highlight .mo { color: #79c0ff; }
+.dark .cppref-article .mw-highlight .o,
+.dark .cppref-article .mw-highlight .p { color: #9ca3af; }
+
+/* ==========================================================================
+   Diagrams & Math SVGs (Adaptive Dark Mode!)
+   ========================================================================== */
+.cppref-article img[src^="/common/images/"] {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  padding: 0.75rem;
+  margin: 0.85rem 0;
+}
+
+.dark .cppref-article img[src^="/common/images/"][src$=".svg"] {
+  filter: invert(0.91) hue-rotate(180deg);
+  background: #e9ecf3;
+}
+
+.cppref-article .texhtml {
+  font-family: "Times New Roman", "STIX Two Math", Georgia, serif;
+  font-size: 1.04em;
+}
+
+/* Main page table fallback if user navigates directly to 首页 */
+.cppref-article table.mainpagetable {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: normal !important;
+}
+.cppref-article table.mainpagetable td {
+  vertical-align: top;
+  padding: 0.85rem;
+  border: 1px solid var(--border);
+}

@@ -1,0 +1,96 @@
+name: Build & Deploy to Cloudflare
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  schedule:
+    # Weekly check for upstream cppreference2mshelp archive updates
+    - cron: '0 2 * * 0'
+  workflow_dispatch:
+    inputs:
+      archive_url:
+        description: 'Optional override URL for html-book-*.tar.xz'
+        required: false
+        default: 'https://github.com/myfreeer/cppreference2mshelp/releases/download/2026.05/html-book-20260502.tar.xz'
+      archive_date:
+        description: 'Archive snapshot date label (YYYY-MM-DD)'
+        required: false
+        default: '2026-05-02'
+
+permissions:
+  contents: read
+  deployments: write
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    name: Build 6,734 Docs & Deploy to Cloudflare
+    runs-on: ubuntu-latest
+    env:
+      CPPREF_ARCHIVE_URL: ${{ github.event.inputs.archive_url || 'https://github.com/myfreeer/cppreference2mshelp/releases/download/2026.05/html-book-20260502.tar.xz' }}
+      CPPREF_ARCHIVE_DATE: ${{ github.event.inputs.archive_date || '2026-05-02' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Cache cppreference HTML archive
+        uses: actions/cache@v4
+        with:
+          path: .cache/cppreference
+          key: cppref-archive-${{ hashFiles('scripts/build-content.mjs') }}-${{ env.CPPREF_ARCHIVE_DATE }}
+          restore-keys: |
+            cppref-archive-
+
+      - name: Build cppreference structured dataset (6,734 pages)
+        run: pnpm run build:data
+
+      - name: Typecheck & Vite production build
+        run: pnpm run build
+
+      - name: Verify Cloudflare Static Assets limits (< 20,000 files)
+        run: |
+          FILE_COUNT=$(find dist -type f | wc -l)
+          echo "Total static asset files in dist/: $FILE_COUNT"
+          test -f dist/index.html
+          test -f dist/data/search-index.json
+          test -f dist/data/analytics.json
+          test "$FILE_COUNT" -lt 20000
+
+      - name: Deploy to Cloudflare Workers Static Assets
+        if: github.event_name != 'pull_request' && env.HAS_CF_TOKEN == 'true'
+        env:
+          HAS_CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy
+
+      - name: Deployment secret notice
+        if: github.event_name != 'pull_request' && env.HAS_CF_TOKEN != 'true'
+        env:
+          HAS_CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+        run: |
+          echo "::notice title=Cloudflare Secrets Required::Build succeeded cleanly! Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in GitHub Repository Settings -> Secrets and variables -> Actions, then re-run this workflow to publish to Cloudflare."

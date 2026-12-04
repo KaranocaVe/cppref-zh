@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" fill="#3b82f6">
+  <!-- Hexagonal outer frame -->
+  <path fill-rule="evenodd" d="M120 12 L214 66 L214 174 L120 228 L26 174 L26 66 Z M120 34 L45 77 L45 163 L120 206 L195 163 L195 77 Z" />
+  <!-- Geometric C arc -->
+  <path d="M132 72 A48 48 0 1 0 132 168 L132 146 A28 28 0 1 1 132 94 Z" />
+  <!-- First + -->
+  <path d="M136 112 H150 V98 H162 V112 H176 V124 H162 V138 H150 V124 H136 Z" />
+  <!-- Second + -->
+  <path d="M180 114 H191 V103 H201 V114 H212 V124 H201 V135 H191 V124 H180 Z" />
+</svg>

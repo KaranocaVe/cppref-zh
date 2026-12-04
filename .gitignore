@@ -1,0 +1,10 @@
+node_modules
+dist
+.cache
+.wrangler
+public/data
+public/common
+*.log
+.DS_Store
+.env
+.env.local
