@@ -1,6 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { RotateCcw } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { useCallback, useEffect, useRef } from 'react';
 
 const CPP_IDENTIFIERS: readonly string[] = [
   'constexpr',
@@ -486,7 +484,6 @@ export interface CppAsciiEmblemProps {
 export function CppAsciiEmblem({ isDark, stageRef, anchorRef }: CppAsciiEmblemProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const isDarkRef = useRef(isDark);
-  const [settled, setSettled] = useState(false);
 
   const animStateRef = useRef({
     runStart: 0,
@@ -514,7 +511,6 @@ export function CppAsciiEmblem({ isDark, stageRef, anchorRef }: CppAsciiEmblemPr
     hoverActive: false,
     hoverX: -9999,
     hoverY: -9999,
-    settledNotified: false,
   });
 
   useEffect(() => {
@@ -527,8 +523,6 @@ export function CppAsciiEmblem({ isDark, stageRef, anchorRef }: CppAsciiEmblemPr
     st.nodes = buildLatticeNodes(st.seed);
     st.tokens = buildInboundTokens(st.geo, st.seed);
     st.runStart = performance.now();
-    st.settledNotified = false;
-    setSettled(false);
   }, []);
 
   useEffect(() => {
@@ -577,10 +571,6 @@ export function CppAsciiEmblem({ isDark, stageRef, anchorRef }: CppAsciiEmblemPr
 
     measure();
     st.runStart = st.reducedMotion ? performance.now() - 4000 : performance.now();
-    if (st.reducedMotion) {
-      st.settledNotified = true;
-      setSettled(true);
-    }
 
     const ro = new ResizeObserver(measure);
     ro.observe(stage);
@@ -632,12 +622,6 @@ export function CppAsciiEmblem({ isDark, stageRef, anchorRef }: CppAsciiEmblemPr
       ctx.clearRect(0, 0, width, height);
 
       const elapsed = st.reducedMotion ? 5.0 : (now - st.runStart) / 1000;
-      const settleTime = 2.0;
-
-      if (!st.settledNotified && elapsed >= settleTime) {
-        st.settledNotified = true;
-        setSettled(true);
-      }
 
       if (!st.dragging) {
         st.dragYaw += st.velYaw * dt;
@@ -1068,27 +1052,10 @@ export function CppAsciiEmblem({ isDark, stageRef, anchorRef }: CppAsciiEmblemPr
   }, [anchorRef, stageRef, triggerReplay]);
 
   return (
-    <>
-      <canvas
-        ref={canvasRef}
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-[1] hidden lg:block"
-      />
-
-      {settled && (
-        <button
-          type="button"
-          onClick={triggerReplay}
-          title="重新播放 C++ 标识符汇聚动画（或直接点击徽标）"
-          aria-label="重新播放 C++ 标识符汇聚动画"
-          className={cn(
-            'absolute right-4 bottom-3 z-20 hidden cursor-pointer items-center gap-1 rounded-md border border-border/75 bg-background/75 px-2 py-1 font-mono text-[10.5px] text-muted-foreground opacity-55 backdrop-blur-sm transition-all hover:border-foreground/30 hover:text-foreground hover:opacity-100 lg:inline-flex',
-          )}
-        >
-          <RotateCcw className="h-3 w-3" />
-          <span>重聚</span>
-        </button>
-      )}
-    </>
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 z-[1] hidden lg:block"
+    />
   );
 }
