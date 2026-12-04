@@ -1,12 +1,10 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { Canvas } from '@/components/canvasui/Canvas';
-import { BlurFade } from '@/components/ui/blur-fade';
 import { BorderBeam } from '@/components/ui/border-beam';
 import { GlareHover } from '@/components/ui/glare-hover';
-import { CppSculpture } from '@/components/home/CppSculpture';
-import { ModernCppCompare } from '@/components/home/ModernCppCompare';
+import { CppAsciiEmblem } from '@/components/home/CppAsciiEmblem';
 import { QuickReferenceDirectory } from '@/components/home/QuickReferenceDirectory';
 import { useApp } from '@/context/app-context';
 import { slugToRoute } from '@/lib/slug';
@@ -33,6 +31,8 @@ const UTILITY_JUMPS = [
 
 export function HomePage() {
   const { isDark, setSearchOpen, bookmarks, recents, analytics } = useApp();
+  const mastheadRef = useRef<HTMLElement>(null);
+  const emblemAnchorRef = useRef<HTMLDivElement>(null);
 
   const totalPages = analytics?.totals.totalPages ?? ARCHIVE_TOTAL_PAGES;
   const headersCount = analytics?.totals.headersCount ?? ARCHIVE_HEADERS_COUNT;
@@ -53,9 +53,9 @@ export function HomePage() {
   return (
     <div className="mx-auto max-w-[1380px] border-x border-dashed border-border/65 bg-background">
       {/* ============================================================
-          SECTION 1: COMPACT EDITORIAL MASTHEAD
+          SECTION 1: COMPACT EDITORIAL MASTHEAD + CONVERGING ASCII C++ EMBLEM
          ============================================================ */}
-      <section className="relative border-b border-border/75">
+      <section ref={mastheadRef} className="relative overflow-hidden border-b border-border/75">
         <Canvas
           layer="background"
           preset="paper"
@@ -70,9 +70,16 @@ export function HomePage() {
           shadow={isDark ? '#18181b' : '#e4e4e7'}
           className="w-full"
         >
-          <div className="grid grid-cols-1 items-center gap-6 px-6 py-8 sm:px-10 sm:py-10 lg:grid-cols-12">
+          {/* Full-masthead converging C++ identifier swarm -> 3D ASCII emblem (above paper, behind copy) */}
+          <CppAsciiEmblem
+            isDark={isDark}
+            stageRef={mastheadRef}
+            anchorRef={emblemAnchorRef}
+          />
+
+          <div className="relative z-10 grid grid-cols-1 items-center gap-6 px-6 py-8 sm:px-10 sm:py-10 lg:grid-cols-12">
             {/* Left masthead column */}
-            <div className="lg:col-span-8">
+            <div className="lg:col-span-7">
               <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-[34px] sm:leading-tight">
                 C++ 参考手册
               </h1>
@@ -88,7 +95,7 @@ export function HomePage() {
                   opacity={isDark ? 0.1 : 0.08}
                   duration={520}
                   width="100%"
-                  className="rounded-xl block"
+                  className="block rounded-xl"
                 >
                   <button
                     type="button"
@@ -169,9 +176,14 @@ export function HomePage() {
               )}
             </div>
 
-            {/* Right: Pure frameless CanvasUI 3D C++ monolith floating in negative space */}
-            <div className="hidden lg:col-span-4 lg:flex lg:items-center lg:justify-center">
-              <CppSculpture isDark={isDark} />
+            {/* Right: Interactive hitbox anchor for the converging 3D ASCII C++ hexagon */}
+            <div className="hidden lg:col-span-5 lg:flex lg:items-center lg:justify-center">
+              <div
+                ref={emblemAnchorRef}
+                role="img"
+                aria-label="由 C++ 标识符汇聚而成的 3D ASCII 六边形徽标，支持拖拽旋转与点击重聚"
+                className="h-[252px] w-full max-w-[420px] cursor-grab select-none active:cursor-grabbing"
+              />
             </div>
           </div>
         </Canvas>
@@ -184,15 +196,6 @@ export function HomePage() {
         headersCount={headersCount}
         onOpenSearch={() => setSearchOpen(true)}
       />
-
-      {/* ============================================================
-          SECTION 3: MODERN C++ IDIOM COMPARISON
-         ============================================================ */}
-      <section className="border-t border-border/75 px-6 py-10 sm:px-10">
-        <BlurFade inView duration={0.35} offset={4} blur="3px">
-          <ModernCppCompare />
-        </BlurFade>
-      </section>
     </div>
   );
 }
