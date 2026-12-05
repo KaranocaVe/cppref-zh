@@ -118,15 +118,20 @@ const CURATED_RULES = [
 ];
 
 /**
- * Enrich an array of GlossaryTerm entries in-place with verified `links: { label, slug }[]`
- * against the built searchIndex entries.
+ * Enrich an array of GlossaryTerm entries in-place with verified `links: { label, enLabel?, slug }[]`
+ * against the built Chinese & English searchIndex entries.
  */
-export function attachGlossaryLinks(glossary, searchIndex) {
+export function attachGlossaryLinks(glossary, zhSearchIndex, enSearchIndex = []) {
   const bySlug = new Map();
+  const enBySlug = new Map();
   const byExactTitle = new Map();
   const byLastSeg = new Map();
 
-  for (const e of searchIndex) {
+  for (const e of enSearchIndex) {
+    enBySlug.set(e.s, e);
+  }
+
+  for (const e of zhSearchIndex) {
     bySlug.set(e.s, e);
     const tKey = e.t.toLowerCase().trim();
     if (!byExactTitle.has(tKey) || e.s.length < byExactTitle.get(tKey).s.length) {
@@ -195,10 +200,14 @@ export function attachGlossaryLinks(glossary, searchIndex) {
 
     if (foundSlugs.length > 0) {
       linkedCount++;
-      term.links = foundSlugs.slice(0, 3).map((slug) => ({
-        slug,
-        label: bySlug.get(slug).t,
-      }));
+      term.links = foundSlugs.slice(0, 3).map((slug) => {
+        const enHit = enBySlug.get(slug);
+        return {
+          slug,
+          label: bySlug.get(slug).t,
+          ...(enHit ? { enLabel: enHit.t } : {}),
+        };
+      });
     }
   }
 

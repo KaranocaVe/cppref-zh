@@ -1,3 +1,5 @@
+export type SiteLocale = 'zh' | 'en';
+
 export type CppStandardFilter =
   | 'all'
   | 'cxx98'
@@ -21,10 +23,8 @@ export interface SearchEntry {
   h?: string;
   /** Earliest introduced standard badge */
   v?: string;
-  /** Short Chinese summary */
+  /** Short summary */
   d?: string;
-  /** Asset path relative to /data/pages/ */
-  p: string;
 }
 
 export interface NavMenuItem {
@@ -148,7 +148,7 @@ export interface GlossaryTerm {
   explanation: string;
   usage?: string;
   reference?: string;
-  links?: { label: string; slug: string }[];
+  links?: { label: string; enLabel?: string; slug: string }[];
 }
 
 export interface HeaderEntry {

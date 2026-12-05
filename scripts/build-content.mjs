@@ -1,16 +1,24 @@
 #!/usr/bin/env node
 /**
- * Build pipeline for C++Ref 中文 (cppreference 2026.05 Chinese archive).
+ * Bilingual Pack-Sharded Build Pipeline for C++Ref (ZH 2026.05 + EN 2025.02).
  *
- * Downloads (if needed) and parses all ~6,734 HTML pages from
- * `html-book-20260502.tar.xz` into:
- *   - public/data/pages/<ascii-safe-slug>.json (per-page semantic HTML + TOC + breadcrumbs)
- *   - public/data/search-index.json (compact full-site search index)
- *   - public/data/nav-menus.json (deduplicated context navigation menus)
- *   - public/data/analytics.json (real C++11..26 standard growth & compiler support metrics)
- *   - public/data/glossary.json (bilingual C++ terminology dictionary)
- *   - public/data/headers.json (structured C++ & C standard header catalog)
- *   - public/common/images/* (original SVG/PNG diagrams)
+ * Downloads (if needed) and parses both Chinese and English cppreference HTML books into:
+ *   - public/data/zh/packs/<pack>.json      (sharded { [slug]: DocPage } bundles)
+ *   - public/data/zh/search-index.json      (compact full-site ZH search index)
+ *   - public/data/zh/nav-menus.json         (deduplicated ZH context nav menus)
+ *   - public/data/zh/analytics.json         (ZH C++11..26 standard growth & compiler support)
+ *   - public/data/zh/headers.json           (ZH C++ & C standard header catalog)
+ *   - public/data/en/packs/<pack>.json      (sharded { [slug]: DocPage } bundles)
+ *   - public/data/en/search-index.json      (compact full-site EN search index)
+ *   - public/data/en/nav-menus.json         (deduplicated EN context nav menus)
+ *   - public/data/en/analytics.json         (EN C++11..26 standard growth & compiler support)
+ *   - public/data/en/headers.json           (EN C++ & C standard header catalog)
+ *   - public/data/glossary.json             (shared bilingual C++ terminology dictionary)
+ *   - public/common/images/*                (deduplicated SVG/PNG diagrams from both archives)
+ *
+ * Pack sharding compresses ~13,370 pages across both locales into ~1,700 static JSON files,
+ * staying >10x below Cloudflare Workers Static Assets' 20,000-file free-tier limit while
+ * providing instant sibling-page cache locality.
  */
 
 import fs from 'node:fs/promises';
@@ -22,15 +30,36 @@ import * as cheerio from 'cheerio';
 import { attachGlossaryLinks } from './glossary-links.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const CACHE_DIR = path.join(ROOT, '.cache', 'cppreference');
-const DEFAULT_ARCHIVE_URL =
-  process.env.CPPREF_ARCHIVE_URL ||
-  'https://github.com/myfreeer/cppreference2mshelp/releases/download/2026.05/html-book-20260502.tar.xz';
-const ARCHIVE_DATE = process.env.CPPREF_ARCHIVE_DATE || '2026-05-02';
+const CACHE_ROOT = path.join(ROOT, '.cache');
+
+const LOCALE_SOURCES = {
+  zh: {
+    locale: 'zh',
+    cacheDir: path.join(CACHE_ROOT, 'cppreference-zh'),
+    legacyCacheDir: path.join(CACHE_ROOT, 'cppreference'),
+    envSourceDir: process.env.CPPREF_ZH_SOURCE_DIR || process.env.CPPREF_SOURCE_DIR || '',
+    archiveUrl:
+      process.env.CPPREF_ZH_ARCHIVE_URL ||
+      process.env.CPPREF_ARCHIVE_URL ||
+      'https://github.com/myfreeer/cppreference2mshelp/releases/download/2026.05/html-book-20260502.tar.xz',
+    archiveDate: process.env.CPPREF_ZH_ARCHIVE_DATE || process.env.CPPREF_ARCHIVE_DATE || '2026-05-02',
+    siteOrigin: 'https://zh.cppreference.com',
+  },
+  en: {
+    locale: 'en',
+    cacheDir: path.join(CACHE_ROOT, 'cppreference-en'),
+    legacyCacheDir: '',
+    envSourceDir: process.env.CPPREF_EN_SOURCE_DIR || '',
+    archiveUrl:
+      process.env.CPPREF_EN_ARCHIVE_URL ||
+      'https://github.com/PeterFeicht/cppreference-doc/releases/download/v20250209/html-book-20250209.tar.xz',
+    archiveDate: process.env.CPPREF_EN_ARCHIVE_DATE || '2025-02-09',
+    siteOrigin: 'https://en.cppreference.com',
+  },
+};
 
 const OUT_PUBLIC = path.join(ROOT, 'public');
 const OUT_DATA = path.join(OUT_PUBLIC, 'data');
-const OUT_PAGES = path.join(OUT_DATA, 'pages');
 const OUT_IMAGES = path.join(OUT_PUBLIC, 'common', 'images');
 
 const encoder = new TextEncoder();
@@ -51,59 +80,85 @@ function normalizeSlug(raw) {
   return s;
 }
 
-function slugToAssetPath(slug) {
-  const clean = normalizeSlug(slug);
-  return (
-    clean
-      .split('/')
-      .map((seg) =>
-        seg.replace(/[^a-zA-Z0-9._-]/g, (ch) => {
-          const bytes = encoder.encode(ch);
-          let hex = '';
-          for (let i = 0; i < bytes.length; i++) {
-            hex += bytes[i].toString(16).padStart(2, '0');
-          }
-          return `_u${hex}_`;
-        }),
-      )
-      .join('/') + '.json'
-  );
+function encodeSegment(seg) {
+  return seg.replace(/[^a-zA-Z0-9._-]/g, (ch) => {
+    const bytes = encoder.encode(ch);
+    let hex = '';
+    for (let i = 0; i < bytes.length; i++) {
+      hex += bytes[i].toString(16).padStart(2, '0');
+    }
+    return `_u${hex}_`;
+  });
 }
 
-function slugToRoute(slug, hash) {
+function alphaBucket(seg, buckets) {
+  const ch = (seg || '').toLowerCase().charAt(0);
+  if (buckets === 2) {
+    return ch >= 'a' && ch <= 'l' ? '_a' : '_b';
+  }
+  if (ch >= 'a' && ch <= 'e') return '_q1';
+  if (ch >= 'f' && ch <= 'l') return '_q2';
+  if (ch >= 'm' && ch <= 'r') return '_q3';
+  return '_q4';
+}
+
+/**
+ * Deterministic, pure-ASCII pack path under /data/<locale>/packs/ for any slug.
+ * Must stay byte-for-byte identical to src/lib/slug.ts!
+ */
+function slugToPackPath(slug) {
+  const clean = normalizeSlug(slug);
+  const segs = clean.split('/').map(encodeSegment);
+  if (segs.length === 1) {
+    return `_root/${segs[0]}.json`;
+  }
+  if (segs.length === 2) {
+    return `_root/${segs[0]}/${alphaBucket(segs[1], 2)}.json`;
+  }
+  if (segs.length === 3) {
+    return `${segs[0]}/${segs[1]}/${alphaBucket(segs[2], 4)}.json`;
+  }
+  if (segs.length === 4) {
+    return `${segs[0]}/${segs[1]}/${segs[2]}/${alphaBucket(segs[3], 2)}.json`;
+  }
+  return `${segs.slice(0, 4).join('/')}.json`;
+}
+
+function slugToRoute(slug, locale, hash) {
   const clean = normalizeSlug(slug);
   const encoded = clean
     .split('/')
     .map((seg) => encodeURIComponent(seg))
     .join('/');
-  return hash ? `/doc/${encoded}#${hash}` : `/doc/${encoded}`;
+  return hash ? `/${locale}/doc/${encoded}#${hash}` : `/${locale}/doc/${encoded}`;
 }
 
-async function ensureSourceReferenceDir() {
-  if (process.env.CPPREF_SOURCE_DIR) {
-    const refDir = path.join(process.env.CPPREF_SOURCE_DIR, 'reference');
-    if (fssync.existsSync(refDir)) return refDir;
-    if (fssync.existsSync(path.join(process.env.CPPREF_SOURCE_DIR, 'zh'))) {
-      return process.env.CPPREF_SOURCE_DIR;
+async function ensureLocaleReferenceDir(cfg) {
+  const sub = cfg.locale;
+  if (cfg.envSourceDir) {
+    const refDir = path.join(cfg.envSourceDir, 'reference');
+    if (fssync.existsSync(path.join(refDir, sub))) return refDir;
+    if (fssync.existsSync(path.join(cfg.envSourceDir, sub))) return cfg.envSourceDir;
+  }
+
+  for (const dir of [cfg.cacheDir, cfg.legacyCacheDir].filter(Boolean)) {
+    const cachedRef = path.join(dir, 'reference');
+    if (fssync.existsSync(path.join(cachedRef, sub))) {
+      return cachedRef;
     }
   }
 
-  const cachedRef = path.join(CACHE_DIR, 'reference');
-  if (fssync.existsSync(path.join(cachedRef, 'zh'))) {
-    return cachedRef;
-  }
-
-  await fs.mkdir(CACHE_DIR, { recursive: true });
-  const archivePath = path.join(CACHE_DIR, 'html-book.tar.xz');
+  await fs.mkdir(cfg.cacheDir, { recursive: true });
+  const archivePath = path.join(cfg.cacheDir, `html-book-${sub}.tar.xz`);
   if (!fssync.existsSync(archivePath)) {
-    console.log(`[build-data] Downloading archive from ${DEFAULT_ARCHIVE_URL} ...`);
-    execFileSync('curl', ['-fL', '--retry', '3', '-o', archivePath, DEFAULT_ARCHIVE_URL], {
+    console.log(`[build-data:${sub}] Downloading archive from ${cfg.archiveUrl} ...`);
+    execFileSync('curl', ['-fL', '--retry', '3', '-o', archivePath, cfg.archiveUrl], {
       stdio: 'inherit',
     });
   }
-  console.log('[build-data] Extracting archive ...');
-  execFileSync('tar', ['-xJf', archivePath, '-C', CACHE_DIR], { stdio: 'inherit' });
-  return cachedRef;
+  console.log(`[build-data:${sub}] Extracting archive ...`);
+  execFileSync('tar', ['-xJf', archivePath, '-C', cfg.cacheDir], { stdio: 'inherit' });
+  return path.join(cfg.cacheDir, 'reference');
 }
 
 async function walkHtmlFiles(dir, baseDir = dir, out = []) {
@@ -122,7 +177,7 @@ async function walkHtmlFiles(dir, baseDir = dir, out = []) {
   return out;
 }
 
-async function copyDirRecursive(src, dst) {
+async function copyDirRecursive(src, dst, overwrite = true) {
   if (!fssync.existsSync(src)) return 0;
   await fs.mkdir(dst, { recursive: true });
   let count = 0;
@@ -131,31 +186,14 @@ async function copyDirRecursive(src, dst) {
     const s = path.join(src, entry.name);
     const d = path.join(dst, entry.name);
     if (entry.isDirectory()) {
-      count += await copyDirRecursive(s, d);
+      count += await copyDirRecursive(s, d, overwrite);
     } else if (entry.isFile()) {
+      if (!overwrite && fssync.existsSync(d)) continue;
       await fs.copyFile(s, d);
       count++;
     }
   }
   return count;
-}
-
-function resolveRelativeHref(currentRelDir, href) {
-  if (!href) return null;
-  if (href.startsWith('#')) return { hashOnly: href.slice(1) };
-  if (/^(https?:|mailto:|javascript:|data:)/i.test(href)) return { external: href };
-
-  const [rawPath, hashPart] = href.split('#');
-  const hash = hashPart ? decodeSafe(hashPart) : undefined;
-  if (!rawPath) return { hashOnly: hash || '' };
-
-  // Resolve posix path relative to zh/
-  const joined = path.posix.normalize(path.posix.join(currentRelDir || '.', rawPath));
-  if (joined.startsWith('..')) {
-    return { external: `https://zh.cppreference.com/w/${rawPath}` };
-  }
-  const slug = normalizeSlug(joined);
-  return { slug, hash };
 }
 
 function decodeSafe(str) {
@@ -164,6 +202,23 @@ function decodeSafe(str) {
   } catch {
     return str;
   }
+}
+
+function resolveRelativeHref(currentRelDir, href, siteOrigin) {
+  if (!href) return null;
+  if (href.startsWith('#')) return { hashOnly: href.slice(1) };
+  if (/^(https?:|mailto:|javascript:|data:)/i.test(href)) return { external: href };
+
+  const [rawPath, hashPart] = href.split('#');
+  const hash = hashPart ? decodeSafe(hashPart) : undefined;
+  if (!rawPath) return { hashOnly: hash || '' };
+
+  const joined = path.posix.normalize(path.posix.join(currentRelDir || '.', rawPath));
+  if (joined.startsWith('..')) {
+    return { external: `${siteOrigin}/w/${rawPath}` };
+  }
+  const slug = normalizeSlug(joined);
+  return { slug, hash };
 }
 
 function extractStandardFromClasses(classStr) {
@@ -217,7 +272,7 @@ const DOMAIN_META = {
   execution: { label: '执行策略', enLabel: 'Execution', color: '#4f46e5', slug: 'cpp/execution' },
 };
 
-function parseNavMenu($, menuEl, currentRelDir, currentSlug) {
+function parseNavMenu($, menuEl, currentRelDir, currentSlug, siteOrigin) {
   const sections = [];
   let currentSection = { heading: undefined, items: [] };
 
@@ -243,7 +298,6 @@ function parseNavMenu($, menuEl, currentRelDir, currentSlug) {
       }
       if (!cls.includes('t-nv')) return;
 
-      // Each row may contain multiple columns or links
       $tr.find('a, strong.selflink, span.selflink').each((__, node) => {
         const $node = $(node);
         const isSelf = $node.hasClass('selflink') || $node.hasClass('mw-selflink');
@@ -260,17 +314,15 @@ function parseNavMenu($, menuEl, currentRelDir, currentSlug) {
 
         let slug = currentSlug;
         if (!isSelf) {
-          const resolved = resolveRelativeHref(currentRelDir, $node.attr('href'));
+          const resolved = resolveRelativeHref(currentRelDir, $node.attr('href'), siteOrigin);
           if (!resolved || !resolved.slug) return;
           slug = resolved.slug;
         }
 
-        // Check nearby standard mark
         const $parent = $node.closest('td, div');
         const $mark = $parent.find('.t-mark-rev').first();
         const { since, until } = extractStandardFromClasses($mark.attr('class') || '');
 
-        // Avoid duplicate consecutive slug inside same section
         if (!currentSection.items.some((it) => it.slug === slug && it.label === label)) {
           currentSection.items.push({
             label,
@@ -286,7 +338,7 @@ function parseNavMenu($, menuEl, currentRelDir, currentSlug) {
   return sections;
 }
 
-function parseCompilerSupport(zhDir) {
+function parseCompilerSupport(localeDir, locale, siteOrigin) {
   const standards = [
     { key: 'C++11', file: '11.html', year: 2011 },
     { key: 'C++14', file: '14.html', year: 2014 },
@@ -297,12 +349,13 @@ function parseCompilerSupport(zhDir) {
   ];
 
   const trackedCompilers = ['GCC', 'Clang', 'MSVC', 'Apple Clang', 'EDG eccp', 'Intel C++'];
+  const unsupportedLabel = locale === 'zh' ? '未支持' : 'No';
   const compilerSupportByStandard = {};
   const growthMap = {};
   const featuredProposals = [];
 
   for (const std of standards) {
-    const fp = path.join(zhDir, 'cpp', 'compiler_support', std.file);
+    const fp = path.join(localeDir, 'cpp', 'compiler_support', std.file);
     if (!fssync.existsSync(fp)) continue;
     const raw = fssync.readFileSync(fp, 'utf8');
     const a = raw.indexOf('<!-- bodycontent -->');
@@ -326,7 +379,6 @@ function parseCompilerSupport(zhDir) {
       const rows = $tbl.find('tr').toArray();
       if (rows.length < 2) return;
 
-      // Parse column headers
       const headerCells = $(rows[0]).find('th').toArray();
       const colToCompiler = new Map();
       headerCells.forEach((th, idx) => {
@@ -356,15 +408,13 @@ function parseCompilerSupport(zhDir) {
         if (isCore) coreTotal++;
         else libTotal++;
 
-        // Doc link if present
         let docSlug;
         const firstDocLink = nameCell.find('a[href]').first().attr('href');
         if (firstDocLink && !firstDocLink.startsWith('http')) {
-          const resolved = resolveRelativeHref('cpp/compiler_support', firstDocLink);
+          const resolved = resolveRelativeHref('cpp/compiler_support', firstDocLink, siteOrigin);
           if (resolved?.slug) docSlug = resolved.slug;
         }
 
-        // Paper link
         const paperCell = $(tds[1]);
         const paper = cleanText(paperCell.text());
         const paperUrl = paperCell.find('a[href^="http"]').first().attr('href');
@@ -391,12 +441,11 @@ function parseCompilerSupport(zhDir) {
           }
 
           if (compilerName in cellValues) {
-            if (cellCls.includes('table-no')) cellValues[compilerName] = '未支持';
-            else if (cellText) cellValues[compilerName] = cellText.slice(0, 24);
+            if (cellCls.includes('table-no')) cellValues[compilerName] = unsupportedLabel;
+            else if (cellText) cellValues[compilerName] = cellText.slice(0, 28);
           }
         });
 
-        // Include C++20, C++23, C++26 features in searchable proposals matrix
         if (std.year >= 2020) {
           featuredProposals.push({
             standard: std.key,
@@ -476,15 +525,24 @@ function parseGlossary(zhDir) {
   return terms;
 }
 
-function parseHeadersCatalog(zhDir) {
+function parseHeadersCatalog(localeDir, locale, siteOrigin) {
   const entries = [];
   const sources = [
     { file: 'cpp/header.html', lang: 'cpp', relDir: 'cpp' },
     { file: 'c/header.html', lang: 'c', relDir: 'c' },
   ];
 
+  const skipHeadings = new Set([
+    '参阅',
+    '注解',
+    'See also',
+    'Notes',
+    'References',
+    'External links',
+  ]);
+
   for (const src of sources) {
-    const fp = path.join(zhDir, src.file);
+    const fp = path.join(localeDir, src.file);
     if (!fssync.existsSync(fp)) continue;
     const raw = fssync.readFileSync(fp, 'utf8');
     const a = raw.indexOf('<!-- bodycontent -->');
@@ -492,7 +550,14 @@ function parseHeadersCatalog(zhDir) {
     const $ = cheerio.load(a !== -1 && b !== -1 ? raw.slice(a, b) : raw);
     $('.t-navbar').remove();
 
-    let currentGroup = src.lang === 'cpp' ? '通用标头' : 'C 标准标头';
+    let currentGroup =
+      locale === 'zh'
+        ? src.lang === 'cpp'
+          ? '通用标头'
+          : 'C 标准标头'
+        : src.lang === 'cpp'
+          ? 'General headers'
+          : 'C standard headers';
 
     $('#mw-content-text, .mw-parser-output')
       .first()
@@ -501,9 +566,7 @@ function parseHeadersCatalog(zhDir) {
         const tag = el.tagName?.toLowerCase();
         if (tag === 'h2' || tag === 'h3') {
           const txt = cleanText($(el).find('.mw-headline').text() || $(el).text());
-          if (txt && !['参阅', '注解', 'C 兼容性标头'].includes(txt)) {
-            currentGroup = txt;
-          } else if (txt === 'C 兼容性标头') {
+          if (txt && !skipHeadings.has(txt)) {
             currentGroup = txt;
           }
           return;
@@ -513,14 +576,18 @@ function parseHeadersCatalog(zhDir) {
         const headerName = cleanText($link.text());
         if (!headerName || !headerName.startsWith('<')) return;
 
-        const resolved = resolveRelativeHref(src.relDir, $link.attr('href'));
+        const resolved = resolveRelativeHref(src.relDir, $link.attr('href'), siteOrigin);
         if (!resolved?.slug) return;
 
         const $firstTd = $tr.find('td').first();
         const $secondTd = $tr.find('td').eq(1);
         const markCls = $firstTd.find('.t-mark-rev').attr('class') || '';
         const { since } = extractStandardFromClasses(markCls);
-        const depMatch = $firstTd.text().match(/\((C\+\+\d+ 起弃用|C\+\+\d+ 中移除|C\d+ 起弃用)\)/);
+        const depMatch = $firstTd
+          .text()
+          .match(
+            /\((C\+\+\d+ 起弃用|C\+\+\d+ 中移除|C\d+ 起弃用|deprecated in C\+\+\d+|removed in C\+\+\d+|deprecated in C\d+|removed in C\d+)\)/i,
+          );
         const description = cleanText($secondTd.text());
 
         if (!entries.some((e) => e.slug === resolved.slug)) {
@@ -540,26 +607,36 @@ function parseHeadersCatalog(zhDir) {
   return entries;
 }
 
-async function main() {
+async function buildLocaleDataset(cfg, glossaryCount) {
+  const { locale, archiveDate, siteOrigin } = cfg;
   const t0 = Date.now();
-  const refDir = await ensureSourceReferenceDir();
-  const zhDir = path.join(refDir, 'zh');
-  if (!fssync.existsSync(zhDir)) {
-    throw new Error(`Could not find reference/zh directory at ${zhDir}`);
+  const refDir = await ensureLocaleReferenceDir(cfg);
+  const localeDir = path.join(refDir, locale);
+  if (!fssync.existsSync(localeDir)) {
+    throw new Error(`Could not find reference/${locale} directory at ${localeDir}`);
   }
 
-  console.log(`[build-data] Source: ${refDir}`);
-  await fs.rm(OUT_DATA, { recursive: true, force: true });
-  await fs.mkdir(OUT_PAGES, { recursive: true });
+  console.log(`[build-data:${locale}] Source: ${localeDir} (archive ${archiveDate})`);
 
-  // 1. Copy common images
-  const imgCount = await copyDirRecursive(path.join(refDir, 'common', 'images'), OUT_IMAGES);
-  console.log(`[build-data] Copied ${imgCount} image assets to public/common/images`);
+  // Merge images into shared public/common/images (zh overwrites first, en fills any missing)
+  const imgCount = await copyDirRecursive(
+    path.join(refDir, 'common', 'images'),
+    OUT_IMAGES,
+    locale === 'zh',
+  );
+  console.log(`[build-data:${locale}] Synced ${imgCount} image assets`);
 
-  // 2. Parse structured metadata (compiler support, glossary, headers)
-  const { compilerSupportByStandard, growthMap, featuredProposals } = parseCompilerSupport(zhDir);
-  const glossary = parseGlossary(zhDir);
-  const headers = parseHeadersCatalog(zhDir);
+  const outLocaleDir = path.join(OUT_DATA, locale);
+  const outPacksDir = path.join(outLocaleDir, 'packs');
+  await fs.mkdir(outPacksDir, { recursive: true });
+
+  // Structured metadata
+  const { compilerSupportByStandard, growthMap, featuredProposals } = parseCompilerSupport(
+    localeDir,
+    locale,
+    siteOrigin,
+  );
+  const headers = parseHeadersCatalog(localeDir, locale, siteOrigin);
 
   for (const h of headers) {
     if (h.lang === 'cpp' && h.since && growthMap[h.since]) {
@@ -567,16 +644,17 @@ async function main() {
     }
   }
 
-  // 3. Walk and process all HTML pages
-  const allHtml = await walkHtmlFiles(zhDir);
-  console.log(`[build-data] Found ${allHtml.length} HTML files under reference/zh`);
+  // Walk & parse all HTML pages
+  const allHtml = await walkHtmlFiles(localeDir);
+  console.log(`[build-data:${locale}] Found ${allHtml.length} HTML files`);
 
-  const navMenus = {}; // menuId -> NavMenu
+  const navMenus = {};
   const menuHashToId = new Map();
   let menuCounter = 0;
 
   const searchIndex = [];
-  const usedAssetPaths = new Set();
+  const seenSlugs = new Set();
+  const packMap = new Map(); // packPath -> Record<slug, DocPage>
   const domainCounts = new Map();
   const sincePageCounts = {
     'C++11': 0,
@@ -589,7 +667,6 @@ async function main() {
   let cppPages = 0;
   let cPages = 0;
 
-  // Batch parallel writes for blazing speed
   const BATCH_SIZE = 150;
   for (let i = 0; i < allHtml.length; i += BATCH_SIZE) {
     const batch = allHtml.slice(i, i + BATCH_SIZE);
@@ -598,22 +675,23 @@ async function main() {
         const raw = await fs.readFile(fullPath, 'utf8');
         const slug = normalizeSlug(relPath);
         const relDir = path.posix.dirname(relPath) === '.' ? '' : path.posix.dirname(relPath);
-        const assetPath = slugToAssetPath(slug);
 
-        if (usedAssetPaths.has(assetPath)) {
-          // Skip exact duplicate if any
+        if (seenSlugs.has(slug)) {
           return;
         }
-        usedAssetPaths.add(assetPath);
+        seenSlugs.add(slug);
 
-        // Extract H1 title
         const h1Match = raw.match(/<h1[^>]*id="firstHeading"[^>]*>([\s\S]*?)<\/h1>/);
         let title = h1Match ? cleanText(cheerio.load(h1Match[1]).text()) : slug;
         if (!title || slug === '首页') {
-          title = slug === '首页' ? 'C++ 与 C 参考手册首页' : slug;
+          title =
+            slug === '首页'
+              ? locale === 'zh'
+                ? 'C++ 与 C 参考手册首页'
+                : 'C++ and C Reference'
+              : slug;
         }
 
-        // Extract bodycontent slice
         const startIdx = raw.indexOf('<!-- bodycontent -->');
         const endIdx = raw.indexOf('<!-- /bodycontent -->');
         const bodySlice =
@@ -621,7 +699,6 @@ async function main() {
 
         const $ = cheerio.load(bodySlice, null, false);
 
-        // Parse & extract t-navbar
         const breadcrumbs = [];
         let activeMenuId;
         const $navbar = $('.t-navbar').first();
@@ -634,7 +711,7 @@ async function main() {
             const $link = $clone.find('a[href]').first();
             let crumbSlug;
             if ($link.length > 0) {
-              const resolved = resolveRelativeHref(relDir, $link.attr('href'));
+              const resolved = resolveRelativeHref(relDir, $link.attr('href'), siteOrigin);
               if (resolved?.slug) crumbSlug = resolved.slug;
             } else if ($clone.find('.selflink, .mw-selflink').length > 0) {
               crumbSlug = slug;
@@ -643,7 +720,7 @@ async function main() {
             let menuId;
             const $menu = $head.find('> .t-navbar-menu').first();
             if ($menu.length > 0) {
-              const sections = parseNavMenu($, $menu, relDir, slug);
+              const sections = parseNavMenu($, $menu, relDir, slug, siteOrigin);
               if (sections.length > 0) {
                 const hash = crypto
                   .createHash('sha1')
@@ -672,12 +749,10 @@ async function main() {
           $navbar.remove();
         }
 
-        // Remove legacy chrome & scripts
         $(
           'script, style, .printfooter, #catlinks, .mw-editsection, .coliru-btn, .t-example-live-link, #toc, .toc, .visualClear',
         ).remove();
 
-        // Remove leading spacer <p><br></p>
         const $output = $('.mw-parser-output').first();
         const $container = $output.length > 0 ? $output : $.root();
         const firstChild = $container.children().first();
@@ -689,13 +764,11 @@ async function main() {
           firstChild.remove();
         }
 
-        // Extract defining header (e.g. "定义于头文件 <vector>")
         let header;
         const headerText = cleanText($('.t-dsc-header').first().text());
         const hdrMatch = headerText.match(/<[a-zA-Z0-9_./+-]+>/);
         if (hdrMatch) header = hdrMatch[0];
 
-        // Extract standards present on page
         const stdSet = new Set();
         const stdClasses = [
           ['t-since-cxx11', 'C++11'],
@@ -717,7 +790,6 @@ async function main() {
         }
         const standards = Array.from(stdSet);
 
-        // Track stats
         const segs = slug.split('/');
         const lang = segs[0] === 'cpp' ? 'cpp' : segs[0] === 'c' ? 'c' : 'meta';
         const category = segs[1] || (lang === 'meta' ? 'meta' : lang);
@@ -731,17 +803,14 @@ async function main() {
           cPages++;
         }
 
-        // Strip hardcoded light-mode background/color inline styles on table status cells so dark mode works cleanly
         $('td.table-yes, td.table-no, td.table-partial, td.table-na').each((_, td) => {
           $(td).removeAttr('style');
         });
 
-        // Clean inline code spans that have ugly inline background/padding styles
         $('span.t-c > code, tt.t-c').each((_, el) => {
           $(el).removeAttr('style');
         });
 
-        // Rewrite images (src AND high-DPI srcset) to /common/images/...
         $('img[src]').each((_, img) => {
           const $img = $(img);
           const rewriteImgPath = (rawUrl) => {
@@ -751,7 +820,9 @@ async function main() {
             if (commonIdx !== -1) return '/' + url.slice(commonIdx);
             const uploadIdx = url.indexOf('upload.cppreference.com/images/');
             if (uploadIdx !== -1) {
-              return '/common/images/' + url.slice(uploadIdx + 'upload.cppreference.com/images/'.length);
+              return (
+                '/common/images/' + url.slice(uploadIdx + 'upload.cppreference.com/images/'.length)
+              );
             }
             return null;
           };
@@ -781,11 +852,10 @@ async function main() {
           }
         });
 
-        // Rewrite internal links
         $('a[href]').each((_, aEl) => {
           const $a = $(aEl);
           const href = $a.attr('href');
-          const resolved = resolveRelativeHref(relDir, href);
+          const resolved = resolveRelativeHref(relDir, href, siteOrigin);
           if (!resolved) return;
 
           if (resolved.hashOnly !== undefined) {
@@ -799,13 +869,12 @@ async function main() {
             return;
           }
           if (resolved.slug) {
-            $a.attr('href', slugToRoute(resolved.slug, resolved.hash));
+            $a.attr('href', slugToRoute(resolved.slug, locale, resolved.hash));
             $a.attr('data-doc-slug', resolved.slug);
             if (resolved.hash) $a.attr('data-doc-hash', resolved.hash);
           }
         });
 
-        // Extract headings for right-hand TOC
         const headings = [];
         const seenIds = new Set();
         $container.find('h2, h3, h4').each((_, hEl) => {
@@ -832,17 +901,15 @@ async function main() {
           headings.push({ id: uniqueId, text, level });
         });
 
-        // Extract concise Chinese description for search results
         let desc = '';
         $container.find('p').each((_, pEl) => {
           if (desc) return;
           const t = cleanText($(pEl).text());
-          if (t.length >= 12 && !t.startsWith('定义于头文件')) {
-            desc = t.slice(0, 96);
+          if (t.length >= 12 && !t.startsWith('定义于头文件') && !t.startsWith('Defined in header')) {
+            desc = t.slice(0, 104);
           }
         });
 
-        // Infer prev/next sibling links from activeMenuId
         let prev;
         let next;
         if (activeMenuId && navMenus[activeMenuId]) {
@@ -865,16 +932,19 @@ async function main() {
           ...(activeMenuId ? { activeMenuId } : {}),
           headings,
           html: $container.html() || '',
-          sourceUrl: `https://zh.cppreference.com/w/${encodeURI(slug)}`,
+          sourceUrl: `${siteOrigin}/w/${encodeURI(slug)}`,
           ...(prev ? { prev } : {}),
           ...(next ? { next } : {}),
         };
 
-        const outFile = path.join(OUT_PAGES, assetPath);
-        await fs.mkdir(path.dirname(outFile), { recursive: true });
-        await fs.writeFile(outFile, JSON.stringify(pageObj));
+        const packPath = slugToPackPath(slug);
+        let bucket = packMap.get(packPath);
+        if (!bucket) {
+          bucket = {};
+          packMap.set(packPath, bucket);
+        }
+        bucket[slug] = pageObj;
 
-        // Earliest C++ / C standard badge for search entry
         const titleStdMatch = title.match(/\((C\+\+\d+|C\d+)\)/);
         const primaryStd = titleStdMatch?.[1] || standards[0];
 
@@ -886,26 +956,41 @@ async function main() {
           ...(header ? { h: header } : {}),
           ...(primaryStd ? { v: primaryStd } : {}),
           ...(desc ? { d: desc } : {}),
-          p: assetPath,
         });
       }),
     );
 
-    if ((i + BATCH_SIZE) % 1500 === 0 || i + BATCH_SIZE >= allHtml.length) {
+    if ((i + BATCH_SIZE) % 2100 === 0 || i + BATCH_SIZE >= allHtml.length) {
       console.log(
-        `[build-data] Processed ${Math.min(i + BATCH_SIZE, allHtml.length)}/${allHtml.length} pages...`,
+        `[build-data:${locale}] Parsed ${Math.min(i + BATCH_SIZE, allHtml.length)}/${allHtml.length} pages...`,
       );
     }
   }
 
-  // Sort search index cleanly (shorter slugs & core pages first for better prefix hits)
+  // Write all sharded pack files in parallel batches
+  const packEntries = Array.from(packMap.entries());
+  let maxPackBytes = 0;
+  let maxPackName = '';
+
+  const WRITE_BATCH = 80;
+  for (let i = 0; i < packEntries.length; i += WRITE_BATCH) {
+    const slice = packEntries.slice(i, i + WRITE_BATCH);
+    await Promise.all(
+      slice.map(async ([packPath, pagesObj]) => {
+        const outFile = path.join(outPacksDir, packPath);
+        const payload = JSON.stringify(pagesObj);
+        if (payload.length > maxPackBytes) {
+          maxPackBytes = payload.length;
+          maxPackName = packPath;
+        }
+        await fs.mkdir(path.dirname(outFile), { recursive: true });
+        await fs.writeFile(outFile, payload);
+      }),
+    );
+  }
+
   searchIndex.sort((a, b) => a.s.length - b.s.length || a.s.localeCompare(b.s));
 
-  // Attach verified cppreference doc links to glossary entries
-  const glossaryLinkedCount = attachGlossaryLinks(glossary, searchIndex);
-  console.log(`[build-data] Linked ${glossaryLinkedCount}/${glossary.length} glossary terms to docs`);
-
-  // Finalize analytics.json
   for (const [std, count] of Object.entries(sincePageCounts)) {
     if (growthMap[std]) {
       growthMap[std].docPages = count;
@@ -933,13 +1018,13 @@ async function main() {
 
   const analytics = {
     generatedAt: new Date().toISOString(),
-    archiveDate: ARCHIVE_DATE,
+    archiveDate,
     totals: {
       totalPages,
       cppPages,
       cPages,
       headersCount: headers.length,
-      glossaryTerms: glossary.length,
+      glossaryTerms: glossaryCount,
       totalFeaturesTracked,
     },
     standardGrowth: Object.values(growthMap).sort((a, b) => a.year - b.year),
@@ -948,49 +1033,81 @@ async function main() {
     corpusBreakdown: [
       {
         id: 'cpp-lib',
-        label: 'C++ 标准库文档',
+        label: locale === 'zh' ? 'C++ 标准库文档' : 'C++ Standard Library',
         count: cppPages - (domainCounts.get('language') || 0) - (domainCounts.get('header') || 0),
-        pct: Math.round(
-          ((cppPages - (domainCounts.get('language') || 0) - (domainCounts.get('header') || 0)) /
-            totalPages) *
-            1000,
-        ) / 10,
+        pct:
+          Math.round(
+            ((cppPages - (domainCounts.get('language') || 0) - (domainCounts.get('header') || 0)) /
+              Math.max(1, totalPages)) *
+              1000,
+          ) / 10,
       },
       {
         id: 'cpp-lang',
-        label: 'C++ 核心语言规范',
+        label: locale === 'zh' ? 'C++ 核心语言规范' : 'C++ Core Language',
         count: domainCounts.get('language') || 0,
-        pct: Math.round(((domainCounts.get('language') || 0) / totalPages) * 1000) / 10,
+        pct: Math.round(((domainCounts.get('language') || 0) / Math.max(1, totalPages)) * 1000) / 10,
       },
       {
         id: 'c-ref',
-        label: 'C 语言与标准库',
+        label: locale === 'zh' ? 'C 语言与标准库' : 'C Language & Library',
         count: cPages,
-        pct: Math.round((cPages / totalPages) * 1000) / 10,
+        pct: Math.round((cPages / Math.max(1, totalPages)) * 1000) / 10,
       },
       {
         id: 'headers',
-        label: '标准库标头总览',
+        label: locale === 'zh' ? '标准库标头总览' : 'Standard Headers & Meta',
         count: (domainCounts.get('header') || 0) + metaPages,
         pct:
-          Math.round((((domainCounts.get('header') || 0) + metaPages) / totalPages) * 1000) / 10,
+          Math.round(
+            (((domainCounts.get('header') || 0) + metaPages) / Math.max(1, totalPages)) * 1000,
+          ) / 10,
       },
     ],
     featuredProposals,
   };
 
   await Promise.all([
-    fs.writeFile(path.join(OUT_DATA, 'search-index.json'), JSON.stringify(searchIndex)),
-    fs.writeFile(path.join(OUT_DATA, 'nav-menus.json'), JSON.stringify(navMenus)),
-    fs.writeFile(path.join(OUT_DATA, 'analytics.json'), JSON.stringify(analytics, null, 2)),
-    fs.writeFile(path.join(OUT_DATA, 'glossary.json'), JSON.stringify(glossary)),
-    fs.writeFile(path.join(OUT_DATA, 'headers.json'), JSON.stringify(headers)),
+    fs.writeFile(path.join(outLocaleDir, 'search-index.json'), JSON.stringify(searchIndex)),
+    fs.writeFile(path.join(outLocaleDir, 'nav-menus.json'), JSON.stringify(navMenus)),
+    fs.writeFile(path.join(outLocaleDir, 'analytics.json'), JSON.stringify(analytics, null, 2)),
+    fs.writeFile(path.join(outLocaleDir, 'headers.json'), JSON.stringify(headers)),
   ]);
 
   const elapsed = ((Date.now() - t0) / 1000).toFixed(2);
   console.log(
-    `[build-data] Done in ${elapsed}s! Pages: ${totalPages}, Unique Menus: ${Object.keys(navMenus).length}, Headers: ${headers.length}, Glossary: ${glossary.length}, Proposals: ${featuredProposals.length}`,
+    `[build-data:${locale}] Done in ${elapsed}s! Pages: ${totalPages}, Packs: ${packEntries.length} (max ${(maxPackBytes / 1024).toFixed(0)} KB @ ${maxPackName}), Menus: ${Object.keys(navMenus).length}, Headers: ${headers.length}, Proposals: ${featuredProposals.length}`,
   );
+
+  return { refDir, localeDir, searchIndex };
+}
+
+async function main() {
+  const t0 = Date.now();
+  await fs.rm(OUT_DATA, { recursive: true, force: true });
+  await fs.mkdir(OUT_DATA, { recursive: true });
+
+  // Parse bilingual glossary first (lives inside zh archive) so both locales share total count
+  const zhRefDir = await ensureLocaleReferenceDir(LOCALE_SOURCES.zh);
+  const glossary = parseGlossary(path.join(zhRefDir, 'zh'));
+
+  // Build ZH and EN datasets sequentially (keeps peak memory modest on CI runners)
+  const zhResult = await buildLocaleDataset(LOCALE_SOURCES.zh, glossary.length);
+  const enResult = await buildLocaleDataset(LOCALE_SOURCES.en, glossary.length);
+
+  // Attach verified doc links with both ZH and EN labels to shared bilingual glossary
+  const glossaryLinkedCount = attachGlossaryLinks(
+    glossary,
+    zhResult.searchIndex,
+    enResult.searchIndex,
+  );
+  await fs.writeFile(path.join(OUT_DATA, 'glossary.json'), JSON.stringify(glossary));
+  console.log(
+    `[build-data] Linked ${glossaryLinkedCount}/${glossary.length} glossary terms (zh + en labels)`,
+  );
+
+  const elapsed = ((Date.now() - t0) / 1000).toFixed(2);
+  console.log(`[build-data] Bilingual build finished in ${elapsed}s!`);
 }
 
 main().catch((err) => {

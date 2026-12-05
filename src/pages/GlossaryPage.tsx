@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowUpRight, Check, Copy, Search, X } from 'lucide-react';
 import { Canvas } from '@/components/canvasui/Canvas';
 import { HeatmapReveal } from '@/components/canvasui/HeatmapReveal';
 import { ProgressiveBlur } from '@/components/ui/progressive-blur';
 import { useApp } from '@/context/app-context';
+import { UI_COPY } from '@/lib/i18n';
 import { slugToRoute } from '@/lib/slug';
 import { cn } from '@/lib/utils';
 import type { GlossaryTerm } from '@/types/content';
@@ -25,17 +26,6 @@ interface ParsedSense {
 }
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
-
-const TAG_FILTERS: { id: TagFilter; label: string }[] = [
-  { id: 'all', label: '全部' },
-  { id: '类型', label: '类型' },
-  { id: '语义', label: '语义' },
-  { id: '文法', label: '文法' },
-  { id: '执行', label: '执行' },
-  { id: '语法', label: '语法' },
-  { id: '标准库', label: '标准库' },
-  { id: 'usage', label: '建议' },
-];
 
 function hasUsageAdvice(term: GlossaryTerm): boolean {
   if (term.usage && term.usage.trim().length > 0) return true;
@@ -118,9 +108,11 @@ function GlossarySkeleton() {
 }
 
 export function GlossaryPage() {
-  const { glossary, ensureGlossary, isDark, openSearchWith } = useApp();
+  const { locale, glossary, ensureGlossary, isDark, openSearchWith } = useApp();
+  const [searchParams] = useSearchParams();
+  const copy = UI_COPY[locale].glossary;
 
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(() => searchParams.get('q') ?? '');
   const [tagFilter, setTagFilter] = useState<TagFilter>('all');
   const [activeLetter, setActiveLetter] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -128,6 +120,32 @@ export function GlossaryPage() {
 
   const filterTimerRef = useRef<number | null>(null);
   const listTopRef = useRef<HTMLDivElement | null>(null);
+
+  const tagFilters: { id: TagFilter; label: string }[] = useMemo(
+    () => [
+      { id: 'all', label: copy.tags.all },
+      { id: '类型', label: copy.tags['类型'] },
+      { id: '语义', label: copy.tags['语义'] },
+      { id: '文法', label: copy.tags['文法'] },
+      { id: '执行', label: copy.tags['执行'] },
+      { id: '语法', label: copy.tags['语法'] },
+      { id: '标准库', label: copy.tags['标准库'] },
+      { id: 'usage', label: copy.tags.usage },
+    ],
+    [copy.tags],
+  );
+
+  useEffect(() => {
+    const qParam = searchParams.get('q');
+    if (qParam !== null) {
+      setQuery(qParam);
+      setActiveLetter(null);
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
+    document.title = `${copy.title} — ${UI_COPY[locale].docTitleSuffix}`;
+  }, [copy.title, locale]);
 
   const heatmapColors = useMemo(
     () =>
@@ -289,10 +307,10 @@ export function GlossaryPage() {
           <div className="px-4 py-6 sm:px-8 sm:py-7">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-[28px]">
-                中英双语术语词典
+                {copy.title}
               </h1>
               <span className="font-mono text-xs text-muted-foreground">
-                {stats.total} 条 · {stats.linked} 条直达规范 · zh.cppreference.com
+                {copy.subtitle(stats.total, stats.linked)}
               </span>
             </div>
 
@@ -307,14 +325,14 @@ export function GlossaryPage() {
                     setQuery(e.target.value);
                     setActiveLetter(null);
                   }}
-                  placeholder="搜索英文术语、中文译名或释义…"
+                  placeholder={copy.searchPlaceholder}
                   className="h-8.5 w-full rounded-lg border border-border/80 bg-background/95 pr-8 pl-8.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-foreground/40 focus:outline-none"
                 />
                 {query && (
                   <button
                     type="button"
                     onClick={() => setQuery('')}
-                    aria-label="清空搜索"
+                    aria-label={copy.clearSearch}
                     className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
                   >
                     <X className="h-3.5 w-3.5" />
@@ -324,7 +342,7 @@ export function GlossaryPage() {
 
               {/* Quiet Semantic Filter Pills */}
               <div className="flex flex-wrap items-center gap-1">
-                {TAG_FILTERS.map((f) => {
+                {tagFilters.map((f) => {
                   const active = tagFilter === f.id;
                   const count = stats.tagCounts[f.id];
                   return (
@@ -350,9 +368,9 @@ export function GlossaryPage() {
         </Canvas>
       </header>
 
-      {/* Clean Sticky A–Z Alphabet Index Strip (single horizontal row on mobile to preserve reading space) */}
+      {/* Clean Sticky A–Z Alphabet Index Strip */}
       <nav
-        aria-label="术语字母索引"
+        aria-label={copy.alphabetAria}
         className="sticky top-13 z-20 border-b border-border/60 bg-background/92 px-4 py-2 backdrop-blur-md sm:px-8"
       >
         <div className="flex items-center justify-between gap-2 md:flex-wrap">
@@ -367,7 +385,7 @@ export function GlossaryPage() {
                   : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
               )}
             >
-              全部
+              {copy.all}
             </button>
             {ALPHABET.map((letter) => {
               const count = letterCounts[letter] ?? 0;
@@ -378,7 +396,7 @@ export function GlossaryPage() {
                   key={letter}
                   type="button"
                   disabled={disabled}
-                  title={disabled ? `${letter}（无词条）` : `${letter}（${count} 条）`}
+                  title={disabled ? copy.letterEmpty(letter) : copy.letterCount(letter, count)}
                   onClick={() => handleLetterClick(letter)}
                   className={cn(
                     'flex h-6.5 w-6.5 shrink-0 items-center justify-center rounded font-mono text-xs font-medium transition-colors',
@@ -399,13 +417,13 @@ export function GlossaryPage() {
             <span className="whitespace-nowrap">
               {activeLetter
                 ? `${groupedSections.reduce((sum, [, list]) => sum + list.length, 0)} / ${filteredTerms.length}`
-                : `${filteredTerms.length} 条`}
+                : copy.countUnit(filteredTerms.length)}
             </span>
             {activeLetter && (
               <button
                 type="button"
                 onClick={handleClearLetter}
-                aria-label="清除字母筛选"
+                aria-label={copy.clearLetterAria}
                 className="inline-flex cursor-pointer items-center gap-1 rounded border border-border/80 bg-secondary/50 px-1.5 py-0.5 text-[11px] text-foreground transition-colors hover:border-foreground/30"
               >
                 <span>{activeLetter}</span>
@@ -436,7 +454,7 @@ export function GlossaryPage() {
         >
           {groupedSections.length === 0 ? (
             <div className="mt-8 flex flex-col items-center justify-center rounded-xl border border-dashed border-border/80 px-6 py-16 text-center">
-              <p className="text-sm font-medium text-foreground">未找到匹配的术语条目</p>
+              <p className="text-sm font-medium text-foreground">{copy.empty}</p>
               <button
                 type="button"
                 onClick={() => {
@@ -447,7 +465,7 @@ export function GlossaryPage() {
                 }}
                 className="mt-3 cursor-pointer rounded-md border border-border/80 bg-background px-3 py-1.5 text-xs font-medium text-foreground hover:bg-secondary"
               >
-                重置筛选
+                {copy.resetFilters}
               </button>
             </div>
           ) : (
@@ -459,13 +477,13 @@ export function GlossaryPage() {
                     <button
                       type="button"
                       onClick={() => handleLetterClick(letter)}
-                      title={activeLetter === letter ? '显示全部字母' : `仅看 ${letter} 开头词条`}
+                      title={copy.letterToggleTitle(activeLetter === letter, letter)}
                       className="cursor-pointer font-mono text-sm font-semibold text-foreground transition-opacity hover:opacity-70"
                     >
                       {letter}
                     </button>
                     <span className="font-mono text-[11px] text-muted-foreground">
-                      {terms.length} 条
+                      {copy.countUnit(terms.length)}
                     </span>
                   </div>
 
@@ -476,6 +494,11 @@ export function GlossaryPage() {
                       const isCopied = copiedKey === term.en;
                       const links = term.links ?? [];
                       const primaryLink = links[0];
+                      const primaryLabel = primaryLink
+                        ? locale === 'en'
+                          ? (primaryLink.enLabel ?? primaryLink.label)
+                          : primaryLink.label
+                        : '';
 
                       return (
                         <article
@@ -487,8 +510,8 @@ export function GlossaryPage() {
                             <div className="min-w-0 leading-snug">
                               {primaryLink ? (
                                 <Link
-                                  to={slugToRoute(primaryLink.slug)}
-                                  title={`查看规范页：${primaryLink.label}`}
+                                  to={slugToRoute(primaryLink.slug, locale)}
+                                  title={copy.specLinkTitle(primaryLabel)}
                                   className="group/title inline decoration-foreground/35 underline-offset-4 hover:underline"
                                 >
                                   <span className="break-words font-mono text-[14px] font-semibold tracking-tight text-foreground transition-colors group-hover/title:text-primary">
@@ -515,8 +538,8 @@ export function GlossaryPage() {
                             <button
                               type="button"
                               onClick={() => void copyTerm(term)}
-                              title="复制双语对照"
-                              aria-label={`复制 ${term.en}`}
+                              title={copy.copyTermTitle}
+                              aria-label={`${copy.copyTermTitle}: ${term.en}`}
                               className={cn(
                                 'mt-0.5 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded border transition-all',
                                 isCopied
@@ -561,7 +584,9 @@ export function GlossaryPage() {
                             <div className="mt-2 space-y-1">
                               {term.usage && (
                                 <p className="border-l-2 border-amber-500/50 pl-2.5 text-xs leading-relaxed text-muted-foreground">
-                                  <span className="font-medium text-foreground">建议：</span>
+                                  <span className="font-medium text-foreground">
+                                    {copy.usagePrefix}
+                                  </span>
                                   {term.usage}
                                 </p>
                               )}
@@ -573,24 +598,28 @@ export function GlossaryPage() {
                             </div>
                           )}
 
-                          {/* Direct Chinese cppreference Spec Links + Universal Search Action */}
+                          {/* Direct cppreference Spec Links + Universal Search Action */}
                           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                            {links.map((link) => (
-                              <Link
-                                key={`${link.slug}-${link.label}`}
-                                to={slugToRoute(link.slug)}
-                                title={`前往规范页：${link.label}`}
-                                className="inline-flex max-w-full items-center gap-1 rounded border border-border/80 bg-secondary/40 px-2 py-0.5 font-mono text-[11px] text-foreground transition-colors hover:border-foreground/35 hover:bg-secondary"
-                              >
-                                <span className="truncate">{link.label}</span>
-                                <ArrowUpRight className="h-3 w-3 shrink-0 text-muted-foreground" />
-                              </Link>
-                            ))}
+                            {links.map((link) => {
+                              const linkLabel =
+                                locale === 'en' ? (link.enLabel ?? link.label) : link.label;
+                              return (
+                                <Link
+                                  key={`${link.slug}-${link.label}`}
+                                  to={slugToRoute(link.slug, locale)}
+                                  title={copy.specLinkTitle(linkLabel)}
+                                  className="inline-flex max-w-full items-center gap-1 rounded border border-border/80 bg-secondary/40 px-2 py-0.5 font-mono text-[11px] text-foreground transition-colors hover:border-foreground/35 hover:bg-secondary"
+                                >
+                                  <span className="truncate">{linkLabel}</span>
+                                  <ArrowUpRight className="h-3 w-3 shrink-0 text-muted-foreground" />
+                                </Link>
+                              );
+                            })}
 
                             <button
                               type="button"
                               onClick={() => openSearchWith(term.en || term.zh)}
-                              title={`在全站文档中检索「${term.en || term.zh}」`}
+                              title={copy.searchActionTitle(term.en || term.zh)}
                               className={cn(
                                 'inline-flex cursor-pointer items-center gap-0.5 rounded border px-1.5 py-0.5 text-[11px] transition-colors',
                                 links.length > 0
@@ -598,7 +627,7 @@ export function GlossaryPage() {
                                   : 'border-border/70 bg-background/80 text-muted-foreground hover:border-foreground/30 hover:bg-secondary/50 hover:text-foreground',
                               )}
                             >
-                              <span>检索</span>
+                              <span>{copy.searchAction}</span>
                               <ArrowUpRight className="h-3 w-3 shrink-0 opacity-75" />
                             </button>
                           </div>

@@ -20,12 +20,16 @@ function formatter(locale: string, options: Intl.NumberFormatOptions) {
   return format
 }
 
-const CUSTOM_UNITS: Record<string, { suffix: string; decimals: number }> = {
-  FEAT: { suffix: " 项", decimals: 0 },
-  PAGES: { suffix: " 页", decimals: 0 },
-  PCT: { suffix: "%", decimals: 1 },
-  COUNT: { suffix: "", decimals: 0 },
-  MIG: { suffix: " 例", decimals: 0 },
+const CUSTOM_UNITS: Record<string, { zh: string; en: string; decimals: number }> = {
+  FEAT: { zh: " 项", en: "", decimals: 0 },
+  PAGES: { zh: " 页", en: "", decimals: 0 },
+  PCT: { zh: "%", en: "%", decimals: 1 },
+  COUNT: { zh: "", en: "", decimals: 0 },
+  MIG: { zh: " 例", en: "", decimals: 0 },
+}
+
+function unitSuffix(unit: { zh: string; en: string }, locale: string) {
+  return locale.toLowerCase().startsWith("en") ? unit.en : unit.zh
 }
 
 export type CurrencyFormatOptions = {
@@ -50,7 +54,7 @@ export function formatCurrency(
       maximumFractionDigits: maxDigits,
       ...(useGrouping === false ? { useGrouping: false } : {}),
     }).format(value)
-    return `${num}${unit.suffix}`
+    return `${num}${unitSuffix(unit, locale)}`
   }
 
   return formatter(locale, {
@@ -118,7 +122,7 @@ export function formatCurrencyParts(
       minimumFractionDigits: minDigits,
       maximumFractionDigits: maxDigits,
     }).format(value)
-    return { symbol: unit.suffix.trim(), number, symbolFirst: false }
+    return { symbol: unitSuffix(unit, locale).trim(), number, symbolFirst: false }
   }
 
   const parts = formatter(locale, {
@@ -166,7 +170,7 @@ export function formatCompactCurrency(
       minimumFractionDigits: minDigits,
       maximumFractionDigits: maxDigits,
     }).format(value)
-    return `${num}${unit.suffix}`
+    return `${num}${unitSuffix(unit, locale)}`
   }
 
   return formatter(locale, {

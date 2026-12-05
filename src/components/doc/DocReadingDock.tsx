@@ -12,6 +12,8 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { formatNavLabel } from '@/components/doc/DocSidebar';
 import { Dock, DockIcon } from '@/components/ui/dock';
+import { useApp } from '@/context/app-context';
+import { UI_COPY } from '@/lib/i18n';
 import { slugToRoute } from '@/lib/slug';
 import { cn } from '@/lib/utils';
 
@@ -47,6 +49,9 @@ export function DocReadingDock({
   onToggleBookmark,
   onOpenSearch,
 }: DocReadingDockProps) {
+  const { locale } = useApp();
+  const docCopy = UI_COPY[locale].doc;
+  const dockCopy = docCopy.dock;
   const [visible, setVisible] = useState(
     () => typeof window !== 'undefined' && window.scrollY > SCROLL_SHOW_THRESHOLD,
   );
@@ -76,7 +81,7 @@ export function DocReadingDock({
             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
             className="pointer-events-auto"
             role="toolbar"
-            aria-label="阅读快捷工具栏"
+            aria-label={dockCopy.toolbarAria}
           >
           <Dock
             iconSize={34}
@@ -95,8 +100,8 @@ export function DocReadingDock({
             >
               {prev ? (
                 <Link
-                  to={slugToRoute(prev.slug)}
-                  aria-label={`上一篇：${prevLabel}`}
+                  to={slugToRoute(prev.slug, locale)}
+                  aria-label={`${docCopy.prevPage}: ${prevLabel}`}
                   className={DOCK_ACTION_CLASS}
                 >
                   <ArrowLeft className="h-4 w-4" />
@@ -105,14 +110,14 @@ export function DocReadingDock({
                 <span
                   role="button"
                   aria-disabled="true"
-                  aria-label="无上一篇"
+                  aria-label={docCopy.noPrevPage}
                   className="flex h-full w-full cursor-not-allowed items-center justify-center rounded-xl"
                 >
                   <ArrowLeft className="h-4 w-4" />
                 </span>
               )}
               <span className={TOOLTIP_CLASS} role="tooltip">
-                {prev ? `上一篇 · ${prevLabel}` : '无上一篇'}
+                {prev ? `${docCopy.prevPage} · ${prevLabel}` : docCopy.noPrevPage}
               </span>
             </DockIcon>
 
@@ -123,13 +128,13 @@ export function DocReadingDock({
               <button
                 type="button"
                 onClick={onOpenSearch}
-                aria-label="全站搜索"
+                aria-label={dockCopy.search}
                 className={DOCK_ACTION_CLASS}
               >
                 <Search className="h-4 w-4" />
               </button>
               <span className={TOOLTIP_CLASS} role="tooltip">
-                全站搜索 (⌘K)
+                {dockCopy.searchTooltip}
               </span>
             </DockIcon>
 
@@ -139,7 +144,7 @@ export function DocReadingDock({
                 <button
                   type="button"
                   onClick={onCopyHeader}
-                  aria-label={`复制 #include ${header}`}
+                  aria-label={docCopy.copyIncludeTitle(header)}
                   className={DOCK_ACTION_CLASS}
                 >
                   {copiedHeader ? (
@@ -149,7 +154,7 @@ export function DocReadingDock({
                   )}
                 </button>
                 <span className={cn(TOOLTIP_CLASS, !copiedHeader && 'font-mono')} role="tooltip">
-                  {copiedHeader ? '已复制 #include' : `复制 #include ${header}`}
+                  {copiedHeader ? dockCopy.copiedInclude : docCopy.copyIncludeTitle(header)}
                 </span>
               </DockIcon>
             )}
@@ -165,13 +170,13 @@ export function DocReadingDock({
                 type="button"
                 onClick={onToggleBookmark}
                 aria-pressed={bookmarked}
-                aria-label={bookmarked ? '取消收藏' : '收藏此页'}
+                aria-label={bookmarked ? docCopy.bookmarkRemove : docCopy.bookmarkAdd}
                 className={DOCK_ACTION_CLASS}
               >
                 <Star className={cn('h-4 w-4', bookmarked && 'fill-current')} />
               </button>
               <span className={TOOLTIP_CLASS} role="tooltip">
-                {bookmarked ? '已收藏（点击取消）' : '收藏此页'}
+                {bookmarked ? docCopy.bookmarkSavedTitle : docCopy.bookmarkAdd}
               </span>
             </DockIcon>
 
@@ -180,13 +185,13 @@ export function DocReadingDock({
               <button
                 type="button"
                 onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                aria-label="返回顶部"
+                aria-label={dockCopy.backToTop}
                 className={DOCK_ACTION_CLASS}
               >
                 <ArrowUp className="h-4 w-4" />
               </button>
               <span className={TOOLTIP_CLASS} role="tooltip">
-                返回顶部
+                {dockCopy.backToTop}
               </span>
             </DockIcon>
 
@@ -202,8 +207,8 @@ export function DocReadingDock({
             >
               {next ? (
                 <Link
-                  to={slugToRoute(next.slug)}
-                  aria-label={`下一篇：${nextLabel}`}
+                  to={slugToRoute(next.slug, locale)}
+                  aria-label={`${docCopy.nextPage}: ${nextLabel}`}
                   className={DOCK_ACTION_CLASS}
                 >
                   <ArrowRight className="h-4 w-4" />
@@ -212,14 +217,14 @@ export function DocReadingDock({
                 <span
                   role="button"
                   aria-disabled="true"
-                  aria-label="无下一篇"
+                  aria-label={docCopy.noNextPage}
                   className="flex h-full w-full cursor-not-allowed items-center justify-center rounded-xl"
                 >
                   <ArrowRight className="h-4 w-4" />
                 </span>
               )}
               <span className={TOOLTIP_CLASS} role="tooltip">
-                {next ? `下一篇 · ${nextLabel}` : '无下一篇'}
+                {next ? `${docCopy.nextPage} · ${nextLabel}` : docCopy.noNextPage}
               </span>
             </DockIcon>
           </Dock>

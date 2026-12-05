@@ -8,6 +8,8 @@ import {
   Check,
   Copy,
   FileWarning,
+  Globe,
+  Info,
   PanelLeft,
   Search,
   X,
@@ -26,34 +28,10 @@ import { DocToc } from '@/components/doc/DocToc';
 import { Button } from '@/components/ui/button';
 import { ScrollProgress } from '@/components/ui/scroll-progress';
 import { useApp } from '@/context/app-context';
-import { normalizeSlug, slugToAssetPath, slugToRoute } from '@/lib/slug';
+import { getCachedDocResult, loadDocResult, type LoadedDocResult } from '@/lib/doc-loader';
+import { ARCHIVE_META, UI_COPY } from '@/lib/i18n';
+import { normalizeSlug, slugToRoute } from '@/lib/slug';
 import { cn } from '@/lib/utils';
-import type { DocPage as DocPageData } from '@/types/content';
-
-const PAGE_CACHE_LIMIT = 30;
-const pageLruCache = new Map<string, DocPageData>();
-
-function getCachedPage(slug: string): DocPageData | undefined {
-  const hit = pageLruCache.get(slug);
-  if (!hit) return undefined;
-  // Refresh LRU recency
-  pageLruCache.delete(slug);
-  pageLruCache.set(slug, hit);
-  return hit;
-}
-
-function setCachedPage(slug: string, data: DocPageData) {
-  if (pageLruCache.has(slug)) {
-    pageLruCache.delete(slug);
-  }
-  pageLruCache.set(slug, data);
-  if (pageLruCache.size > PAGE_CACHE_LIMIT) {
-    const oldestKey = pageLruCache.keys().next().value;
-    if (oldestKey !== undefined) {
-      pageLruCache.delete(oldestKey);
-    }
-  }
-}
 
 async function copyToClipboard(text: string): Promise<boolean> {
   if (navigator.clipboard && window.isSecureContext) {
@@ -81,9 +59,9 @@ async function copyToClipboard(text: string): Promise<boolean> {
   }
 }
 
-function ArticleSkeleton() {
+function ArticleSkeleton({ label }: { label: string }) {
   return (
-    <div className="space-y-6 py-1" aria-busy="true" aria-label="正在加载文档">
+    <div className="space-y-6 py-1" aria-busy="true" aria-label={label}>
       <div className="space-y-3">
         <div className="h-3.5 w-48 rounded bg-muted/75" />
         <div className="h-8 w-72 max-w-full rounded bg-muted/85" />
@@ -123,6 +101,8 @@ export function DocPage() {
   const slug = normalizeSlug(rawSlug || 'cpp');
 
   const {
+    locale,
+    switchLocale,
     isDark,
     standardFilter,
     setStandardFilter,
@@ -133,14 +113,23 @@ export function DocPage() {
     recordVisit,
   } = useApp();
 
-  const [page, setPage] = useState<DocPageData | null>(() => getCachedPage(slug) ?? null);
-  const [loading, setLoading] = useState<boolean>(() => !getCachedPage(slug));
+  const copy = UI_COPY[locale].doc;
+  const otherLocale = locale === 'zh' ? 'en' : 'zh';
+
+  const [loaded, setLoaded] = useState<LoadedDocResult | null>(() =>
+    getCachedDocResult(locale, slug),
+  );
+  const [loading, setLoading] = useState<boolean>(() => !getCachedDocResult(locale, slug));
   const [notFound, setNotFound] = useState(false);
   const [copiedHeader, setCopiedHeader] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [inspectedDiagram, setInspectedDiagram] = useState<DiagramInfo | null>(null);
   const [activeHash, setActiveHash] = useState<string>(() => location.hash.replace(/^#/, ''));
   const copyTimerRef = useRef<number | null>(null);
+
+  const page = loaded?.page ?? null;
+  const effectiveLocale = loaded?.effectiveLocale ?? locale;
+  const isFallback = loaded?.isFallback ?? false;
 
   const heatmapColors = useMemo(
     () =>
@@ -150,21 +139,21 @@ export function DocPage() {
     [isDark],
   );
 
-  // Ensure deduplicated context navigation menus are loaded
+  // Ensure deduplicated context navigation menus are loaded for active (and fallback) locale
   useEffect(() => {
-    void ensureNavMenus().catch(() => {});
-  }, [ensureNavMenus]);
+    void ensureNavMenus(effectiveLocale).catch(() => {});
+  }, [ensureNavMenus, effectiveLocale]);
 
   // Keep activeHash synced with router location.hash
   useEffect(() => {
     setActiveHash(location.hash.replace(/^#/, ''));
   }, [location.hash]);
 
-  // Close mobile sidebar drawer & diagram modal on route change
+  // Close mobile sidebar drawer & diagram modal on route/locale change
   useEffect(() => {
     setMobileDrawerOpen(false);
     setInspectedDiagram(null);
-  }, [slug]);
+  }, [slug, locale]);
 
   useEffect(() => {
     if (!mobileDrawerOpen) return;
@@ -175,62 +164,50 @@ export function DocPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [mobileDrawerOpen]);
 
-  // Fetch article JSON with LRU cache + AbortController
+  // Load page from sharded pack cache with seamless bilingual fallback
   useEffect(() => {
     setCopiedHeader(false);
-    const cached = getCachedPage(slug);
+    const cached = getCachedDocResult(locale, slug);
     if (cached) {
-      setPage(cached);
+      setLoaded(cached);
       setNotFound(false);
       setLoading(false);
       return;
     }
 
-    const controller = new AbortController();
+    let cancelled = false;
     setLoading(true);
     setNotFound(false);
 
-    const url = `/data/pages/${slugToAssetPath(slug)}`;
-    fetch(url, { signal: controller.signal })
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const contentType = res.headers.get('content-type') || '';
-        if (contentType && !contentType.includes('json')) {
-          throw new Error('Non-JSON fallback response');
-        }
-        return (await res.json()) as DocPageData;
-      })
-      .then((data) => {
-        if (controller.signal.aborted) return;
-        if (!data || typeof data.html !== 'string') {
-          throw new Error('Malformed page payload');
-        }
-        setCachedPage(slug, data);
-        setPage(data);
-        setNotFound(false);
-        setLoading(false);
-      })
-      .catch((err: unknown) => {
-        if (controller.signal.aborted) return;
-        if (err instanceof DOMException && err.name === 'AbortError') return;
-        setPage(null);
+    void loadDocResult(locale, slug).then((res) => {
+      if (cancelled) return;
+      if (!res) {
+        setLoaded(null);
         setNotFound(true);
         setLoading(false);
-      });
+        return;
+      }
+      setLoaded(res);
+      setNotFound(false);
+      setLoading(false);
+    });
 
-    return () => controller.abort();
-  }, [slug]);
+    return () => {
+      cancelled = true;
+    };
+  }, [locale, slug]);
 
   // Record visit history & update document title when active page matches route slug
   useEffect(() => {
+    const suffix = UI_COPY[locale].docTitleSuffix;
     if (notFound) {
-      document.title = '未找到条目 — C++Ref 中文';
+      document.title = `${copy.notFoundDocTitle} — ${suffix}`;
       return;
     }
     if (!page || normalizeSlug(page.slug) !== slug) return;
-    document.title = `${page.title} — C++Ref 中文`;
+    document.title = `${page.title} — ${suffix}`;
     recordVisit(page.slug, page.title);
-  }, [page, slug, notFound, recordVisit]);
+  }, [page, slug, notFound, recordVisit, locale, copy.notFoundDocTitle]);
 
   // Scroll to location.hash target once the matching article HTML has mounted
   useEffect(() => {
@@ -326,6 +303,7 @@ export function DocPage() {
           currentSlug={slug}
           pageLang={page?.lang ?? (slug.startsWith('c/') || slug === 'c' ? 'c' : 'cpp')}
           activeMenuId={page?.activeMenuId}
+          menuLocale={effectiveLocale}
           breadcrumbs={page?.breadcrumbs}
         />
 
@@ -337,36 +315,37 @@ export function DocPage() {
                 <FileWarning className="h-5 w-5" />
               </div>
               <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-                未找到该中文文档条目
+                {copy.notFoundHeading}
               </h1>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                当前 2026.05 中文归档中暂未收录路径{' '}
+                {copy.notFoundDescPrefix}{' '}
                 <code className="rounded border border-border bg-secondary/60 px-1.5 py-0.5 font-mono text-xs text-foreground">
                   {slug}
-                </code>
-                ，该条目可能尚未翻译或路径已更名。
+                </code>{' '}
+                {copy.notFoundDescSuffix}
               </p>
 
               <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
                 <Button type="button" size="sm" onClick={() => setSearchOpen(true)}>
                   <Search className="h-3.5 w-3.5" />
                   <span>
-                    搜索全站文档<span className="hidden sm:inline"> (⌘K)</span>
+                    {copy.searchAllDocs}
+                    <span className="hidden sm:inline"> (⌘K)</span>
                   </span>
                 </Button>
                 <Button variant="outline" size="sm" asChild>
-                  <Link to="/doc/cpp">
+                  <Link to={slugToRoute('cpp', locale)}>
                     <BookOpen className="h-3.5 w-3.5" />
-                    <span>返回 C++ 手册</span>
+                    <span>{copy.backToCpp}</span>
                   </Link>
                 </Button>
                 <Button variant="ghost" size="sm" asChild>
                   <a
-                    href={`https://zh.cppreference.com/w/${encodeURI(slug)}`}
+                    href={`${ARCHIVE_META[locale].origin}/w/${encodeURI(slug)}`}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    <span>原站 ↗</span>
+                    <span>{copy.sourceLink} ↗</span>
                   </a>
                 </Button>
               </div>
@@ -383,7 +362,7 @@ export function DocPage() {
               className="min-h-[420px]"
             >
               {!page ? (
-                <ArticleSkeleton />
+                <ArticleSkeleton label={copy.loadingAria} />
               ) : (
                 <div>
                   {/* Streamlined Editorial Article Header */}
@@ -391,11 +370,11 @@ export function DocPage() {
                     {/* Quiet Breadcrumbs + Mobile Drawer Trigger */}
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                       <nav
-                        aria-label="面包屑导航"
+                        aria-label={copy.breadcrumbAria}
                         className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
                       >
-                        <Link to="/" className="transition-colors hover:text-foreground">
-                          首页
+                        <Link to={`/${locale}`} className="transition-colors hover:text-foreground">
+                          {copy.homeCrumb}
                         </Link>
 
                         {page.breadcrumbs.map((crumb, idx) => {
@@ -415,7 +394,7 @@ export function DocPage() {
                               </span>
                               {crumb.slug && !isCurrent ? (
                                 <Link
-                                  to={slugToRoute(crumb.slug)}
+                                  to={slugToRoute(crumb.slug, locale)}
                                   className="max-w-[130px] truncate transition-colors hover:text-foreground sm:max-w-[180px]"
                                 >
                                   {crumb.label}
@@ -455,11 +434,11 @@ export function DocPage() {
                         className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-border px-2 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground lg:hidden"
                       >
                         <PanelLeft className="h-3.5 w-3.5" />
-                        <span>目录</span>
+                        <span>{copy.drawerButton}</span>
                       </button>
                     </div>
 
-                    {/* Title + Compact Monochrome Utility Bar (stacked cleanly on mobile so long template titles never crush mid-word) */}
+                    {/* Title + Compact Monochrome Utility Bar */}
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                       <h1 className="min-w-0 flex-1 text-[21px] leading-snug font-semibold tracking-tight break-words text-foreground sm:text-[28px] sm:leading-tight">
                         {page.title}
@@ -470,7 +449,7 @@ export function DocPage() {
                           <button
                             type="button"
                             onClick={handleCopyHeader}
-                            title={`复制 #include ${resolvedHeader}`}
+                            title={copy.copyIncludeTitle(resolvedHeader)}
                             className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-secondary/50 px-2.5 font-mono text-xs text-foreground transition-colors hover:bg-secondary"
                           >
                             <span>#include {resolvedHeader}</span>
@@ -484,6 +463,18 @@ export function DocPage() {
 
                         <button
                           type="button"
+                          onClick={() => switchLocale(otherLocale)}
+                          title={copy.switchToOtherLocaleTitle}
+                          className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border border-border px-2.5 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                        >
+                          <Globe className="h-3.5 w-3.5 opacity-75" />
+                          <span className={cn(otherLocale === 'en' && 'font-mono text-[11px]')}>
+                            {copy.switchToOtherLocale}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
                           onClick={() =>
                             toggleBookmark({
                               slug: page.slug,
@@ -492,8 +483,8 @@ export function DocPage() {
                             })
                           }
                           aria-pressed={bookmarked}
-                          aria-label={bookmarked ? '取消收藏' : '收藏此页'}
-                          title={bookmarked ? '已收藏（点击取消）' : '收藏此页'}
+                          aria-label={bookmarked ? copy.bookmarkRemove : copy.bookmarkAdd}
+                          title={bookmarked ? copy.bookmarkSavedTitle : copy.bookmarkAdd}
                           className={cn(
                             'inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-border transition-colors hover:bg-secondary hover:text-foreground',
                             bookmarked
@@ -508,10 +499,10 @@ export function DocPage() {
                           href={page.sourceUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          title="在 zh.cppreference.com 打开原条目"
+                          title={copy.openOriginalTitle(ARCHIVE_META[effectiveLocale].siteLabel)}
                           className="inline-flex h-8 items-center gap-1 rounded-md border border-border px-2.5 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                         >
-                          <span>原站</span>
+                          <span>{copy.sourceLink}</span>
                           <span aria-hidden="true" className="text-[11px] leading-none">
                             ↗
                           </span>
@@ -521,9 +512,9 @@ export function DocPage() {
                           <div className="inline-flex items-center overflow-hidden rounded-md border border-border">
                             {page.prev ? (
                               <Link
-                                to={slugToRoute(page.prev.slug)}
-                                title={`上一篇：${formatNavLabel(page.prev.label)}`}
-                                aria-label={`上一篇：${formatNavLabel(page.prev.label)}`}
+                                to={slugToRoute(page.prev.slug, locale)}
+                                title={`${copy.prevPage}: ${formatNavLabel(page.prev.label)}`}
+                                aria-label={`${copy.prevPage}: ${formatNavLabel(page.prev.label)}`}
                                 className="inline-flex h-8 w-8 items-center justify-center text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                               >
                                 <ArrowLeft className="h-3.5 w-3.5" />
@@ -539,9 +530,9 @@ export function DocPage() {
                             <span className="h-4 w-px bg-border" aria-hidden="true" />
                             {page.next ? (
                               <Link
-                                to={slugToRoute(page.next.slug)}
-                                title={`下一篇：${formatNavLabel(page.next.label)}`}
-                                aria-label={`下一篇：${formatNavLabel(page.next.label)}`}
+                                to={slugToRoute(page.next.slug, locale)}
+                                title={`${copy.nextPage}: ${formatNavLabel(page.next.label)}`}
+                                aria-label={`${copy.nextPage}: ${formatNavLabel(page.next.label)}`}
                                 className="inline-flex h-8 w-8 items-center justify-center text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                               >
                                 <ArrowRight className="h-3.5 w-3.5" />
@@ -578,8 +569,8 @@ export function DocPage() {
                                 }
                                 title={
                                   isSelectedFilter
-                                    ? '点击取消按此标准过滤'
-                                    : `点击将目标标准过滤设为 ${std}`
+                                    ? copy.stdFilterCancel
+                                    : copy.stdFilterSet(std)
                                 }
                                 className={cn(
                                   'inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium transition-colors',
@@ -610,6 +601,32 @@ export function DocPage() {
                       </div>
                     )}
 
+                    {/* Seamless Bilingual Fallback Notice Banner */}
+                    {isFallback && (
+                      <div
+                        role="status"
+                        className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/8 px-3 py-2 text-xs text-amber-800 dark:text-amber-200"
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          <Info className="h-3.5 w-3.5 shrink-0" />
+                          <span>
+                            {locale === 'zh'
+                              ? copy.fallbackBannerZhToEn
+                              : copy.fallbackBannerEnToZh}
+                          </span>
+                        </div>
+                        <Link
+                          to={slugToRoute(slug, effectiveLocale)}
+                          className="shrink-0 font-medium underline underline-offset-4 hover:opacity-80"
+                        >
+                          {effectiveLocale === 'en'
+                            ? copy.openEnglishEdition
+                            : copy.openChineseEdition}{' '}
+                          →
+                        </Link>
+                      </div>
+                    )}
+
                     {/* Minimalist Live Standard Filter Hairline Banner */}
                     {standardFilter !== 'all' && (
                       <div
@@ -623,14 +640,11 @@ export function DocPage() {
                             aria-hidden="true"
                           />
                           <span className="truncate sm:whitespace-normal">
-                            目标标准过滤：
+                            {copy.stdFilterBanner}
                             <strong className="font-mono font-medium text-foreground">
                               {activeStdMeta.label}
                             </strong>
-                            <span className="hidden sm:inline">
-                              {' '}
-                              · 高于此版本的接口已淡化，悬停可查看
-                            </span>
+                            <span className="hidden sm:inline">{copy.stdFilterHint}</span>
                           </span>
                         </div>
                         <button
@@ -638,7 +652,7 @@ export function DocPage() {
                           onClick={() => setStandardFilter('all')}
                           className="shrink-0 cursor-pointer text-xs font-medium text-foreground underline-offset-4 hover:underline"
                         >
-                          重置
+                          {copy.reset}
                         </button>
                       </div>
                     )}
@@ -649,6 +663,7 @@ export function DocPage() {
                   {/* Main Rendered & Post-Enhanced Article HTML */}
                   <DocArticleBody
                     slug={normalizeSlug(page.slug)}
+                    locale={locale}
                     html={page.html}
                     lang={page.lang}
                     standardFilter={standardFilter}
@@ -659,17 +674,17 @@ export function DocPage() {
                   {/* Clean Hairline Prev / Next Cards */}
                   {(page.prev || page.next) && (
                     <nav
-                      aria-label="同级文档翻页"
+                      aria-label={copy.pagerAria}
                       className="mt-12 grid grid-cols-1 gap-3 border-t border-border/70 pt-6 sm:grid-cols-2"
                     >
                       {page.prev ? (
                         <Link
-                          to={slugToRoute(page.prev.slug)}
+                          to={slugToRoute(page.prev.slug, locale)}
                           className="group flex items-center gap-3 rounded-lg border border-border/80 px-4 py-3.5 transition-colors hover:border-foreground/25 hover:bg-secondary/40"
                         >
                           <ArrowLeft className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:-translate-x-0.5 group-hover:text-foreground" />
                           <div className="min-w-0 flex-1">
-                            <div className="text-[11px] text-muted-foreground">上一篇</div>
+                            <div className="text-[11px] text-muted-foreground">{copy.prevPage}</div>
                             <div
                               title={formatNavLabel(page.prev.label)}
                               className="mt-0.5 truncate font-mono text-sm font-medium text-foreground"
@@ -684,11 +699,11 @@ export function DocPage() {
 
                       {page.next && (
                         <Link
-                          to={slugToRoute(page.next.slug)}
+                          to={slugToRoute(page.next.slug, locale)}
                           className="group flex items-center justify-end gap-3 rounded-lg border border-border/80 px-4 py-3.5 text-right transition-colors hover:border-foreground/25 hover:bg-secondary/40"
                         >
                           <div className="min-w-0 flex-1">
-                            <div className="text-[11px] text-muted-foreground">下一篇</div>
+                            <div className="text-[11px] text-muted-foreground">{copy.nextPage}</div>
                             <div
                               title={formatNavLabel(page.next.label)}
                               className="mt-0.5 truncate font-mono text-sm font-medium text-foreground"
@@ -740,7 +755,7 @@ export function DocPage() {
           className="fixed inset-0 z-50 flex lg:hidden"
           role="dialog"
           aria-modal="true"
-          aria-label="文档目录抽屉"
+          aria-label={copy.drawerAria}
         >
           <div
             className="fixed inset-0 bg-black/45 backdrop-blur-xs"
@@ -748,11 +763,11 @@ export function DocPage() {
           />
           <div className="relative z-10 flex h-full w-[min(86vw,320px)] flex-col border-r border-border bg-background shadow-xl">
             <div className="flex items-center justify-between border-b border-border/70 px-3.5 py-2.5">
-              <span className="text-xs font-medium text-foreground">文档目录</span>
+              <span className="text-xs font-medium text-foreground">{copy.drawerTitle}</span>
               <button
                 type="button"
                 onClick={() => setMobileDrawerOpen(false)}
-                aria-label="关闭目录"
+                aria-label={copy.closeDrawer}
                 className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
               >
                 <X className="h-4 w-4" />
@@ -763,6 +778,7 @@ export function DocPage() {
                 currentSlug={slug}
                 pageLang={page?.lang ?? (slug.startsWith('c/') || slug === 'c' ? 'c' : 'cpp')}
                 activeMenuId={page?.activeMenuId}
+                menuLocale={effectiveLocale}
                 breadcrumbs={page?.breadcrumbs}
                 mode="drawer"
                 onNavigate={() => setMobileDrawerOpen(false)}

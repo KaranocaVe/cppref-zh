@@ -11,6 +11,7 @@ import {
 import { Canvas } from '@/components/canvasui/Canvas';
 import { ParticleSelect, type ParticleSelectItem } from '@/components/canvasui/ParticleSelect';
 import { useApp } from '@/context/app-context';
+import { UI_COPY } from '@/lib/i18n';
 import { slugToRoute } from '@/lib/slug';
 import { cn } from '@/lib/utils';
 import type { CompilerFeatureRow } from '@/types/content';
@@ -42,14 +43,18 @@ function formatPaperLabel(paper?: string): string {
 
 function classifySupport(raw: string): 'unsupported' | 'partial' | 'supported' {
   const val = raw.trim();
-  if (!val || val === '未支持' || val === '否' || val === '-') return 'unsupported';
-  if (val.includes('部分')) return 'partial';
+  if (!val || val === '未支持' || val === '否' || val === '-' || /^no$/i.test(val) || val === '—') {
+    return 'unsupported';
+  }
+  if (/部分|partial/i.test(val)) return 'partial';
   return 'supported';
 }
 
-function formatSupportCell(raw: string): string {
+function formatSupportCell(raw: string, unsupportedLabel: string): string {
   const val = raw.trim();
-  if (!val || val === '-') return '未支持';
+  if (!val || val === '-' || val === '—' || val === '未支持' || /^no$/i.test(val)) {
+    return unsupportedLabel;
+  }
   return val
     .replace(/\*\*/g, '*')
     .replace(/(\))\*/g, '$1')
@@ -58,9 +63,9 @@ function formatSupportCell(raw: string): string {
     .replace(/\*$/, '');
 }
 
-function SupportPill({ raw }: { raw: string }) {
+function SupportPill({ raw, unsupportedLabel }: { raw: string; unsupportedLabel: string }) {
   const status = classifySupport(raw);
-  const label = formatSupportCell(raw);
+  const label = formatSupportCell(raw, unsupportedLabel);
 
   return (
     <span
@@ -103,9 +108,11 @@ function AnalyticsSkeleton() {
 }
 
 export function AnalyticsPage() {
-  const { analytics, ensureAnalytics, isDark } = useApp();
+  const { locale, analytics, ensureAnalytics, isDark } = useApp();
   const navigate = useNavigate();
   const matrixRef = useRef<HTMLElement>(null);
+  const copy = UI_COPY[locale].analytics;
+  const chartLocale = locale === 'en' ? 'en-US' : 'zh-CN';
 
   // Chart states
   const [compilerStd, setCompilerStd] = useState<TrackedStd>('C++23');
@@ -121,8 +128,12 @@ export function AnalyticsPage() {
   const [pageSize, setPageSize] = useState(25);
 
   useEffect(() => {
-    void ensureAnalytics();
-  }, [ensureAnalytics]);
+    void ensureAnalytics(locale);
+  }, [ensureAnalytics, locale]);
+
+  useEffect(() => {
+    document.title = `${copy.title} — ${UI_COPY[locale].docTitleSuffix}`;
+  }, [copy.title, locale]);
 
   useEffect(() => {
     setPage(1);
@@ -158,7 +169,7 @@ export function AnalyticsPage() {
     const periods: AssetOverviewPeriod[] = [
       {
         value: 'features',
-        label: '标准特性',
+        label: copy.chart2Features,
         ticks,
         bars: growth.map((g) => ({
           label: `${g.standard} (${g.year})`,
@@ -167,7 +178,7 @@ export function AnalyticsPage() {
       },
       {
         value: 'headers',
-        label: '新增标头',
+        label: copy.chart2Headers,
         ticks,
         bars: growth.map((g) => ({
           label: `${g.standard} (${g.year})`,
@@ -178,10 +189,10 @@ export function AnalyticsPage() {
 
     const seriesByPeriod: Record<typeof overviewPeriod, AssetOverviewSeries[]> = {
       features: [
-        { key: 'core', label: '核心语言特性', color: 'blue' },
-        { key: 'lib', label: '标准库特性', color: 'orange' },
+        { key: 'core', label: copy.chart2CoreSeries, color: 'blue' },
+        { key: 'lib', label: copy.chart2LibSeries, color: 'orange' },
       ],
-      headers: [{ key: 'headers', label: '新增标准标头', color: 'green' }],
+      headers: [{ key: 'headers', label: copy.chart2HeadersSeries, color: 'green' }],
     };
 
     return {
@@ -189,7 +200,7 @@ export function AnalyticsPage() {
       series: seriesByPeriod[overviewPeriod],
       currency: overviewPeriod === 'features' ? 'FEAT' : 'COUNT',
     };
-  }, [analytics, overviewPeriod]);
+  }, [analytics, overviewPeriod, copy]);
 
   // WG21 Proposal Matrix counts & filtering
   const proposalCounts = useMemo(() => {
@@ -279,20 +290,23 @@ export function AnalyticsPage() {
           <div className="flex flex-col justify-between gap-3 px-4 py-6 sm:flex-row sm:items-end sm:px-8 sm:py-7">
             <div>
               <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-[28px]">
-                编译器支持与标准演进
+                {copy.title}
               </h1>
               <p className="mt-1.5 font-mono text-xs text-muted-foreground">
-                {analytics.archiveDate} 归档 · {analytics.totals.totalPages.toLocaleString()} 页 ·{' '}
-                {analytics.totals.totalFeaturesTracked} 项 C++11–C++26 特性 ·{' '}
-                {analytics.featuredProposals.length} 条 C++20–26 提案
+                {copy.subtitle(
+                  analytics.archiveDate,
+                  analytics.totals.totalPages.toLocaleString(),
+                  analytics.totals.totalFeaturesTracked,
+                  analytics.featuredProposals.length,
+                )}
               </p>
             </div>
 
             <Link
-              to={slugToRoute('cpp/compiler_support')}
+              to={slugToRoute('cpp/compiler_support', locale)}
               className="inline-flex items-center gap-1 self-start text-xs font-medium text-muted-foreground transition-colors hover:text-foreground sm:self-auto"
             >
-              <span>查看原始支持表</span>
+              <span>{copy.viewRawTable}</span>
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </div>
@@ -302,13 +316,13 @@ export function AnalyticsPage() {
       <div className="px-4 py-6 sm:px-8 sm:py-7">
         {/* Single 2-Column Mebius Gallery Row */}
         <section
-          aria-label="编译器支持与标准演进图表"
+          aria-label={copy.chartsAria}
           className="mb-10 grid grid-cols-1 gap-6 xl:grid-cols-2"
         >
           {/* Chart 1: Mainstream Compiler Conformance */}
           <div className="mebius-tray flex flex-col gap-3">
             <div className="relative z-20 flex items-center justify-between gap-2 px-1.5 pt-0.5">
-              <span className="text-xs font-medium text-muted-foreground">标准版本</span>
+              <span className="text-xs font-medium text-muted-foreground">{copy.stdVersion}</span>
               <div className="flex h-[30px] w-[104px] items-center">
                 <ParticleSelect
                   className="w-full"
@@ -328,28 +342,28 @@ export function AnalyticsPage() {
                   spread={0.35}
                   speed={1.3}
                   swatches
-                  ariaLabel="选择编译器支持标准版本"
+                  ariaLabel={copy.stdSelectAria}
                 />
               </div>
             </div>
 
           <IncomeOverviewChart
-            title={`${compilerStd} 编译器支持项数`}
-            totalLabel={`追踪特性总数（核心 ${compilerChartData.coreTotal} + 标准库 ${compilerChartData.libTotal}）`}
+            title={copy.chart1Title(compilerStd)}
+            totalLabel={copy.chart1TotalLabel(compilerChartData.coreTotal, compilerChartData.libTotal)}
             total={compilerChartData.totalTarget}
             change={null}
-            breakdownTitle="各编译器已支持项数"
-            breakdownDescription={`对照 ${compilerStd} 共 ${compilerChartData.totalTarget} 项标准特性`}
+            breakdownTitle={copy.chart1BreakdownTitle}
+            breakdownDescription={copy.chart1BreakdownDesc(compilerStd, compilerChartData.totalTarget)}
             periods={compilerChartData.periods}
             target={compilerChartData.totalTarget}
             insightLabel={
               targetMatrixStd === 'ALL'
-                ? '在下方矩阵查看 C++20–26 提案'
-                : `在下方矩阵筛选 ${targetMatrixStd} 提案`
+                ? copy.chart1InsightAll
+                : copy.chart1InsightStd(targetMatrixStd)
             }
             onInsightClick={() => jumpToMatrix(targetMatrixStd)}
-            onMoreClick={() => navigate(slugToRoute('cpp/compiler_support'))}
-            locale="zh-CN"
+            onMoreClick={() => navigate(slugToRoute('cpp/compiler_support', locale))}
+            locale={chartLocale}
             currency="FEAT"
             className="flex-1"
           />
@@ -358,7 +372,7 @@ export function AnalyticsPage() {
         {/* Chart 2: Core Language vs Standard Library Evolution */}
         <div className="mebius-tray flex flex-col">
           <AssetOverviewBarChart
-            title="C++11–26 特性与标头演进"
+            title={copy.chart2Title}
             series={overviewConfig.series}
             periods={overviewConfig.periods}
             period={overviewPeriod}
@@ -368,10 +382,10 @@ export function AnalyticsPage() {
             }}
             hiddenSeries={hiddenOverviewSeries}
             onHiddenSeriesChange={setHiddenOverviewSeries}
-            seeInsightLabel="定位提案矩阵"
+            seeInsightLabel={copy.chart2Action}
             onSeeInsightClick={() => jumpToMatrix('ALL')}
-            onMoreClick={() => navigate(slugToRoute('cpp/compiler_support'))}
-            locale="zh-CN"
+            onMoreClick={() => navigate(slugToRoute('cpp/compiler_support', locale))}
+            locale={chartLocale}
             currency={overviewConfig.currency}
             className="h-full justify-between"
           />
@@ -383,25 +397,25 @@ export function AnalyticsPage() {
         <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
           <div>
             <h2 className="text-lg font-semibold tracking-tight text-foreground">
-              C++20 / C++23 / C++26 提案支持矩阵
+              {copy.matrixTitle}
             </h2>
             <p className="mt-0.5 font-mono text-xs text-muted-foreground">
-              共 {analytics.featuredProposals.length} 条 WG21 提案 · 支持按编号（P2300）、特性名或编译器版本检索
+              {copy.matrixSubtitle(analytics.featuredProposals.length)}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              已支持
+              {copy.legendSupported}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-amber-500" />
-              部分支持
+              {copy.legendPartial}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-rose-500" />
-              未支持
+              {copy.legendUnsupported}
             </span>
           </div>
         </div>
@@ -423,7 +437,7 @@ export function AnalyticsPage() {
                       : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  {std === 'ALL' ? '全部' : std}
+                  {std === 'ALL' ? copy.all : std}
                   <span className="ml-1 font-mono text-[10px] opacity-75">
                     {proposalCounts[std]}
                   </span>
@@ -435,9 +449,9 @@ export function AnalyticsPage() {
             <div className="inline-flex rounded-lg border border-border/80 bg-secondary/40 p-0.5">
               {(
                 [
-                  { id: 'all', label: '全部类别' },
-                  { id: 'core', label: '核心语言' },
-                  { id: 'lib', label: '标准库' },
+                  { id: 'all', label: copy.kindAll },
+                  { id: 'core', label: copy.kindCore },
+                  { id: 'lib', label: copy.kindLib },
                 ] as const
               ).map((cat) => (
                 <button
@@ -460,9 +474,9 @@ export function AnalyticsPage() {
             <div className="inline-flex rounded-lg border border-border/80 bg-secondary/40 p-0.5">
               {(
                 [
-                  { id: 'all', label: '不限' },
-                  { id: 'full', label: '全支持' },
-                  { id: 'gaps', label: '含未支持' },
+                  { id: 'all', label: copy.statusAll },
+                  { id: 'full', label: copy.statusFull },
+                  { id: 'gaps', label: copy.statusGaps },
                 ] as const
               ).map((st) => (
                 <button
@@ -489,14 +503,14 @@ export function AnalyticsPage() {
               type="text"
               value={matrixQuery}
               onChange={(e) => setMatrixQuery(e.target.value)}
-              placeholder="搜索提案名、P2300、ranges、mdspan…"
+              placeholder={copy.searchPlaceholder}
               className="h-8.5 w-full rounded-lg border border-border/80 bg-background pr-8 pl-8.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-foreground/40 focus:outline-none"
             />
             {matrixQuery && (
               <button
                 type="button"
                 onClick={() => setMatrixQuery('')}
-                aria-label="清空搜索"
+                aria-label={copy.clearSearch}
                 className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
               >
                 <X className="h-3.5 w-3.5" />
@@ -507,11 +521,11 @@ export function AnalyticsPage() {
 
         {/* Hairline Table (Desktop) + Mobile-Native Card List (< md) */}
         <div className="overflow-hidden rounded-xl border border-border/75 bg-background">
-          {/* Mobile-native card stack: all 4 compiler statuses visible at a glance with zero horizontal clipping */}
+          {/* Mobile-native card stack */}
           <div className="divide-y divide-border/60 md:hidden">
             {paginatedProposals.length === 0 ? (
               <div className="px-5 py-12 text-center text-xs text-muted-foreground">
-                未找到匹配的提案，尝试放宽筛选或清空搜索词。
+                {copy.empty}
               </div>
             ) : (
               paginatedProposals.map((row, idx) => (
@@ -535,7 +549,7 @@ export function AnalyticsPage() {
                         {row.standard}
                       </span>
                       <span className="text-[11px] text-muted-foreground">
-                        {row.kind === 'core' ? '核心语言' : '标准库'}
+                        {row.kind === 'core' ? copy.kindCore : copy.kindLib}
                       </span>
                     </div>
 
@@ -560,7 +574,7 @@ export function AnalyticsPage() {
                   <div className="text-[13px] leading-snug font-medium text-foreground">
                     {row.docSlug ? (
                       <Link
-                        to={slugToRoute(row.docSlug)}
+                        to={slugToRoute(row.docSlug, locale)}
                         className="group inline-flex items-start gap-1 transition-colors hover:text-primary"
                       >
                         <span>{row.name}</span>
@@ -587,7 +601,7 @@ export function AnalyticsPage() {
                         <span className="shrink-0 text-[10.5px] font-medium text-muted-foreground">
                           {compiler}
                         </span>
-                        <SupportPill raw={val} />
+                        <SupportPill raw={val} unsupportedLabel={copy.unsupported} />
                       </div>
                     ))}
                   </div>
@@ -600,9 +614,9 @@ export function AnalyticsPage() {
             <table className="w-full min-w-[820px] border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-border/75 bg-secondary/35 text-[11px] font-medium text-muted-foreground">
-                  <th className="py-2.5 pr-3 pl-4">标准 / 分类</th>
-                  <th className="px-3 py-2.5">特性与文档</th>
-                  <th className="px-3 py-2.5">WG21 提案</th>
+                  <th className="py-2.5 pr-3 pl-4">{copy.colStdKind}</th>
+                  <th className="px-3 py-2.5">{copy.colFeature}</th>
+                  <th className="px-3 py-2.5">{copy.colPaper}</th>
                   <th className="px-3 py-2.5">GCC</th>
                   <th className="px-3 py-2.5">Clang</th>
                   <th className="px-3 py-2.5">MSVC</th>
@@ -613,7 +627,7 @@ export function AnalyticsPage() {
                 {paginatedProposals.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="px-6 py-12 text-center text-xs text-muted-foreground">
-                      未找到匹配的提案，尝试放宽筛选或清空搜索词。
+                      {copy.empty}
                     </td>
                   </tr>
                 ) : (
@@ -638,14 +652,14 @@ export function AnalyticsPage() {
                             {row.standard}
                           </span>
                           <span className="text-[11px] text-muted-foreground">
-                            {row.kind === 'core' ? '核心语言' : '标准库'}
+                            {row.kind === 'core' ? copy.kindCore : copy.kindLib}
                           </span>
                         </div>
                       </td>
                       <td className="max-w-[340px] px-3 py-2.5">
                         {row.docSlug ? (
                           <Link
-                            to={slugToRoute(row.docSlug)}
+                            to={slugToRoute(row.docSlug, locale)}
                             className="group inline-flex items-start gap-1 font-medium text-foreground transition-colors hover:text-primary"
                           >
                             <span className="leading-snug">{row.name}</span>
@@ -679,16 +693,16 @@ export function AnalyticsPage() {
                         )}
                       </td>
                       <td className="px-3 py-2.5 whitespace-nowrap">
-                        <SupportPill raw={row.gcc} />
+                        <SupportPill raw={row.gcc} unsupportedLabel={copy.unsupported} />
                       </td>
                       <td className="px-3 py-2.5 whitespace-nowrap">
-                        <SupportPill raw={row.clang} />
+                        <SupportPill raw={row.clang} unsupportedLabel={copy.unsupported} />
                       </td>
                       <td className="px-3 py-2.5 whitespace-nowrap">
-                        <SupportPill raw={row.msvc} />
+                        <SupportPill raw={row.msvc} unsupportedLabel={copy.unsupported} />
                       </td>
                       <td className="py-2.5 pr-4 pl-3 whitespace-nowrap">
-                        <SupportPill raw={row.appleClang} />
+                        <SupportPill raw={row.appleClang} unsupportedLabel={copy.unsupported} />
                       </td>
                     </tr>
                   ))
@@ -708,12 +722,12 @@ export function AnalyticsPage() {
               <select
                 value={pageSize}
                 onChange={(e) => setPageSize(Number(e.target.value))}
-                aria-label="每页显示条数"
+                aria-label={copy.perPageAria}
                 className="rounded-md border border-border/80 bg-background px-2 py-1 text-xs text-foreground focus:border-foreground/40 focus:outline-none"
               >
-                <option value={25}>25 条 / 页</option>
-                <option value={50}>50 条 / 页</option>
-                <option value={100}>100 条 / 页</option>
+                <option value={25}>{copy.perPage(25)}</option>
+                <option value={50}>{copy.perPage(50)}</option>
+                <option value={100}>{copy.perPage(100)}</option>
               </select>
             </div>
 
@@ -725,7 +739,7 @@ export function AnalyticsPage() {
                 className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-md border border-border/80 bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
-                上一页
+                {copy.prevPage}
               </button>
               <span className="px-2 font-mono text-xs text-foreground">
                 {safePage} / {totalPages}
@@ -736,7 +750,7 @@ export function AnalyticsPage() {
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-md border border-border/80 bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40"
               >
-                下一页
+                {copy.nextPage}
                 <ChevronRight className="h-3.5 w-3.5" />
               </button>
             </div>

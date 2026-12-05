@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { ExternalLink, Search, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Lens } from '@/components/ui/lens';
+import { useApp } from '@/context/app-context';
+import { UI_COPY } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 export interface DiagramInfo {
@@ -31,6 +33,8 @@ function extractDiagramFilename(src: string): string {
 }
 
 export function DocDiagramModal({ diagram, onClose }: DocDiagramModalProps) {
+  const { locale } = useApp();
+  const copy = UI_COPY[locale].doc.diagram;
   const [zoom, setZoom] = useState<ZoomFactor>(2.2);
 
   useEffect(() => {
@@ -68,7 +72,7 @@ export function DocDiagramModal({ diagram, onClose }: DocDiagramModalProps) {
           onClick={onClose}
           role="dialog"
           aria-modal="true"
-          aria-label={`图表精读：${caption}`}
+          aria-label={copy.dialogAria(caption)}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
         >
           <motion.div
@@ -98,7 +102,7 @@ export function DocDiagramModal({ diagram, onClose }: DocDiagramModalProps) {
                 {/* Zoom Factor Switcher */}
                 <div
                   role="group"
-                  aria-label="放大倍率"
+                  aria-label={copy.zoomAria}
                   className="inline-flex items-center rounded-lg border border-border/80 bg-secondary/60 p-0.5"
                 >
                   {ZOOM_OPTIONS.map((factor) => {
@@ -126,7 +130,7 @@ export function DocDiagramModal({ diagram, onClose }: DocDiagramModalProps) {
                 <button
                   type="button"
                   onClick={onClose}
-                  aria-label="关闭图表精读 (ESC)"
+                  aria-label={copy.closeAria}
                   className="inline-flex h-7 w-7 cursor-pointer items-center justify-center gap-1 rounded-lg border border-border/80 bg-transparent text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:w-auto sm:px-2"
                 >
                   <kbd className="hidden font-mono text-[10px] tracking-wider sm:inline">ESC</kbd>
@@ -141,7 +145,7 @@ export function DocDiagramModal({ diagram, onClose }: DocDiagramModalProps) {
                 <Lens
                   zoomFactor={zoom}
                   lensSize={200}
-                  ariaLabel={`图表放大镜：${caption}`}
+                  ariaLabel={copy.lensAria(caption)}
                 >
                   {/* Crisp pure-white canvas inside Lens prevents SVG transparency ghosting under magnification */}
                   <div className="flex min-h-[180px] w-full items-center justify-center bg-white p-4 sm:min-h-[220px] sm:min-w-[420px] sm:p-10">
@@ -158,15 +162,15 @@ export function DocDiagramModal({ diagram, onClose }: DocDiagramModalProps) {
 
             {/* Quiet Footer Hint */}
             <div className="flex items-center justify-between gap-3 border-t border-border/75 px-3 py-2 text-[11px] text-muted-foreground sm:px-4">
-              <span className="hidden sm:inline">悬停并移动指针即可用放大镜细看矢量线条与标注</span>
-              <span className="sm:hidden">点击右侧可打开高清原图</span>
+              <span className="hidden sm:inline">{copy.desktopHint}</span>
+              <span className="sm:hidden">{copy.mobileHint}</span>
               <a
                 href={diagram.src}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex shrink-0 items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
               >
-                <span>新标签打开原图</span>
+                <span>{copy.openOriginal}</span>
                 <ExternalLink className="h-3 w-3" />
               </a>
             </div>

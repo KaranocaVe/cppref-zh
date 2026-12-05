@@ -8,18 +8,26 @@ on:
     branches:
       - main
   schedule:
-    # Weekly check for upstream cppreference2mshelp archive updates
+    # Weekly check for upstream cppreference archive updates
     - cron: '0 2 * * 0'
   workflow_dispatch:
     inputs:
-      archive_url:
-        description: 'Optional override URL for html-book-*.tar.xz'
+      zh_archive_url:
+        description: 'Optional override URL for Chinese html-book-*.tar.xz'
         required: false
         default: 'https://github.com/myfreeer/cppreference2mshelp/releases/download/2026.05/html-book-20260502.tar.xz'
-      archive_date:
-        description: 'Archive snapshot date label (YYYY-MM-DD)'
+      zh_archive_date:
+        description: 'Chinese archive snapshot date label (YYYY-MM-DD)'
         required: false
         default: '2026-05-02'
+      en_archive_url:
+        description: 'Optional override URL for English html-book-*.tar.xz'
+        required: false
+        default: 'https://github.com/PeterFeicht/cppreference-doc/releases/download/v20250209/html-book-20250209.tar.xz'
+      en_archive_date:
+        description: 'English archive snapshot date label (YYYY-MM-DD)'
+        required: false
+        default: '2025-02-09'
 
 permissions:
   contents: read
@@ -31,11 +39,13 @@ concurrency:
 
 jobs:
   build-and-deploy:
-    name: Build 6,734 Docs & Deploy to Cloudflare
+    name: Build Bilingual Docs (ZH + EN) & Deploy to Cloudflare
     runs-on: ubuntu-latest
     env:
-      CPPREF_ARCHIVE_URL: ${{ github.event.inputs.archive_url || 'https://github.com/myfreeer/cppreference2mshelp/releases/download/2026.05/html-book-20260502.tar.xz' }}
-      CPPREF_ARCHIVE_DATE: ${{ github.event.inputs.archive_date || '2026-05-02' }}
+      CPPREF_ZH_ARCHIVE_URL: ${{ github.event.inputs.zh_archive_url || 'https://github.com/myfreeer/cppreference2mshelp/releases/download/2026.05/html-book-20260502.tar.xz' }}
+      CPPREF_ZH_ARCHIVE_DATE: ${{ github.event.inputs.zh_archive_date || '2026-05-02' }}
+      CPPREF_EN_ARCHIVE_URL: ${{ github.event.inputs.en_archive_url || 'https://github.com/PeterFeicht/cppreference-doc/releases/download/v20250209/html-book-20250209.tar.xz' }}
+      CPPREF_EN_ARCHIVE_DATE: ${{ github.event.inputs.en_archive_date || '2025-02-09' }}
       HAS_CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
 
     steps:
@@ -54,15 +64,17 @@ jobs:
       - name: Install dependencies
         run: pnpm install
 
-      - name: Cache cppreference HTML archive
+      - name: Cache bilingual cppreference HTML archives (ZH + EN)
         uses: actions/cache@v4
         with:
-          path: .cache/cppreference
-          key: cppref-archive-${{ hashFiles('scripts/build-content.mjs') }}-${{ env.CPPREF_ARCHIVE_DATE }}
+          path: |
+            .cache/cppreference-zh
+            .cache/cppreference-en
+          key: cppref-bilingual-${{ hashFiles('scripts/build-content.mjs') }}-${{ env.CPPREF_ZH_ARCHIVE_DATE }}-${{ env.CPPREF_EN_ARCHIVE_DATE }}
           restore-keys: |
-            cppref-archive-
+            cppref-bilingual-
 
-      - name: Build cppreference structured dataset (6,734 pages)
+      - name: Build bilingual pack-sharded dataset (ZH + EN)
         run: pnpm run build:data
 
       - name: Typecheck & Vite production build
@@ -73,8 +85,11 @@ jobs:
           FILE_COUNT=$(find dist -type f | wc -l)
           echo "Total static asset files in dist/: $FILE_COUNT"
           test -f dist/index.html
-          test -f dist/data/search-index.json
-          test -f dist/data/analytics.json
+          test -f dist/data/glossary.json
+          test -f dist/data/zh/search-index.json
+          test -f dist/data/zh/analytics.json
+          test -f dist/data/en/search-index.json
+          test -f dist/data/en/analytics.json
           test "$FILE_COUNT" -lt 20000
 
       - name: Deploy to Cloudflare Workers Static Assets

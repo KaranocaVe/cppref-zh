@@ -14,22 +14,16 @@ import {
 } from 'lucide-react';
 import { BorderBeam } from '@/components/ui/border-beam';
 import { useApp } from '@/context/app-context';
+import { UI_COPY } from '@/lib/i18n';
 import { FEATURED_SLUGS, searchEntries, type SearchScope } from '@/lib/search';
-import { slugToRoute } from '@/lib/slug';
+import { localePath, slugToRoute } from '@/lib/slug';
 import { cn } from '@/lib/utils';
 
 type PaletteTab = SearchScope | 'glossary';
 
-const SCOPE_TABS: { id: PaletteTab; label: string }[] = [
-  { id: 'all', label: '全部' },
-  { id: 'cpp', label: 'C++' },
-  { id: 'c', label: 'C' },
-  { id: 'header', label: '标头' },
-  { id: 'glossary', label: '术语' },
-];
-
 export function CommandPalette() {
   const {
+    locale,
     searchOpen,
     setSearchOpen,
     searchInitialQuery,
@@ -42,6 +36,18 @@ export function CommandPalette() {
     recents,
   } = useApp();
   const navigate = useNavigate();
+  const copy = UI_COPY[locale].palette;
+
+  const scopeTabs: { id: PaletteTab; label: string }[] = useMemo(
+    () => [
+      { id: 'all', label: copy.tabs.all },
+      { id: 'cpp', label: copy.tabs.cpp },
+      { id: 'c', label: copy.tabs.c },
+      { id: 'header', label: copy.tabs.header },
+      { id: 'glossary', label: copy.tabs.glossary },
+    ],
+    [copy.tabs],
+  );
 
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<PaletteTab>('all');
@@ -61,7 +67,7 @@ export function CommandPalette() {
     let alive = true;
     if (!searchIndex) {
       setLoading(true);
-      ensureSearchIndex()
+      ensureSearchIndex(locale)
         .catch(() => {})
         .finally(() => {
           if (alive) setLoading(false);
@@ -76,6 +82,7 @@ export function CommandPalette() {
       cancelAnimationFrame(id);
     };
   }, [
+    locale,
     searchOpen,
     searchInitialQuery,
     clearSearchInitialQuery,
@@ -123,7 +130,7 @@ export function CommandPalette() {
   const selectDoc = (slug: string) => {
     setSearchOpen(false);
     setQuery('');
-    navigate(slugToRoute(slug));
+    navigate(slugToRoute(slug, locale));
   };
 
   useEffect(() => {
@@ -143,7 +150,7 @@ export function CommandPalette() {
           const item = glossaryResults[activeIdx];
           if (item) {
             setSearchOpen(false);
-            navigate(`/glossary?q=${encodeURIComponent(item.en || item.zh)}`);
+            navigate(`${localePath('/glossary', locale)}?q=${encodeURIComponent(item.en || item.zh)}`);
           }
         } else {
           const item = docResults[activeIdx];
@@ -173,7 +180,7 @@ export function CommandPalette() {
       }}
       role="dialog"
       aria-modal="true"
-      aria-label="全站检索"
+      aria-label={copy.dialogAria}
     >
       <div className="relative w-full max-w-2xl overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-2xl">
         <BorderBeam
@@ -195,7 +202,7 @@ export function CommandPalette() {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜索 std::vector、<memory>、协程…"
+            placeholder={copy.placeholder}
             className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
           {query && (
@@ -203,7 +210,7 @@ export function CommandPalette() {
               type="button"
               onClick={() => setQuery('')}
               className="rounded p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"
-              aria-label="清空"
+              aria-label={copy.clear}
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -211,7 +218,7 @@ export function CommandPalette() {
           <button
             type="button"
             onClick={() => setSearchOpen(false)}
-            aria-label="关闭搜索"
+            aria-label={copy.closeAria}
             className="inline-flex shrink-0 items-center justify-center rounded border border-border px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground hover:text-foreground"
           >
             <span className="hidden sm:inline">ESC</span>
@@ -221,7 +228,7 @@ export function CommandPalette() {
 
         <div className="flex items-center justify-between gap-2 border-b border-border/70 px-4 py-1.5">
           <div className="flex items-center gap-1">
-            {SCOPE_TABS.map((tab) => (
+            {scopeTabs.map((tab) => (
               <button
                 key={tab.id}
                 type="button"
@@ -238,7 +245,7 @@ export function CommandPalette() {
             ))}
           </div>
           <span className="hidden font-mono text-[11px] text-muted-foreground sm:inline">
-            {searchIndex ? `${searchIndex.length.toLocaleString()} 页` : '载入索引…'}
+            {searchIndex ? copy.pagesCount(searchIndex.length.toLocaleString()) : copy.loadingIndex}
           </span>
         </div>
 
@@ -283,7 +290,7 @@ export function CommandPalette() {
           {scope !== 'glossary' ? (
             docResults.length === 0 ? (
               <div className="py-12 text-center text-sm text-muted-foreground">
-                {loading ? '载入索引…' : `无匹配条目：${query}`}
+                {loading ? copy.loadingIndex : copy.noDocMatch(query)}
               </div>
             ) : (
               docResults.map((entry, idx) => (
@@ -336,7 +343,7 @@ export function CommandPalette() {
             )
           ) : glossaryResults.length === 0 ? (
             <div className="py-12 text-center text-sm text-muted-foreground">
-              {glossary ? `无匹配术语：${query}` : '载入词典…'}
+              {glossary ? copy.noGlossaryMatch(query) : copy.loadingGlossary}
             </div>
           ) : (
             glossaryResults.map((term, idx) => (
@@ -347,7 +354,9 @@ export function CommandPalette() {
                 onMouseEnter={() => setActiveIdx(idx)}
                 onClick={() => {
                   setSearchOpen(false);
-                  navigate(`/glossary?q=${encodeURIComponent(term.en || term.zh)}`);
+                  navigate(
+                    `${localePath('/glossary', locale)}?q=${encodeURIComponent(term.en || term.zh)}`,
+                  );
                 }}
                 className={cn(
                   'flex w-full items-start gap-2.5 rounded-lg px-3 py-2 text-left transition-colors',
@@ -377,11 +386,11 @@ export function CommandPalette() {
               <kbd className="rounded border border-border bg-background px-1 font-mono text-[10px]">
                 ↑↓
               </kbd>
-              选择
+              {copy.selectHint}
             </span>
             <span className="inline-flex items-center gap-1">
               <CornerDownLeft className="h-3 w-3" />
-              跳转
+              {copy.openHint}
             </span>
           </div>
           <span className="font-mono">⌘K / /</span>

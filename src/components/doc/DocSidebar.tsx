@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronRight, Search, X } from 'lucide-react';
 import { ProgressiveBlur } from '@/components/ui/progressive-blur';
 import { useApp } from '@/context/app-context';
-import { normalizeSlug, slugToRoute } from '@/lib/slug';
+import { UI_COPY } from '@/lib/i18n';
+import { localePath, normalizeSlug, slugToRoute } from '@/lib/slug';
 import { cn } from '@/lib/utils';
-import type { CppStandardFilter, DocBreadcrumb, NavMenu } from '@/types/content';
+import type { CppStandardFilter, DocBreadcrumb, NavMenu, SiteLocale } from '@/types/content';
 
 export interface StandardMeta {
   filter: CppStandardFilter;
@@ -179,49 +180,45 @@ export function formatNavLabel(label: string): string {
 
 interface DomainLink {
   label: string;
+  enLabel: string;
   slug: string;
   since?: string;
 }
 
 const CPP_DOMAINS: DomainLink[] = [
-  { label: '核心语言', slug: 'cpp/language' },
-  { label: '标准库标头', slug: 'cpp/header' },
-  { label: '容器库', slug: 'cpp/container' },
-  { label: '算法库', slug: 'cpp/algorithm' },
-  { label: '范围库', slug: 'cpp/ranges', since: 'C++20' },
-  { label: '迭代器库', slug: 'cpp/iterator' },
-  { label: '内存管理库', slug: 'cpp/memory' },
-  { label: '并发支持库', slug: 'cpp/thread', since: 'C++11' },
-  { label: '字符串库', slug: 'cpp/string' },
-  { label: '输入输出与格式化', slug: 'cpp/io' },
-  { label: '数值计算库', slug: 'cpp/numeric' },
-  { label: '日期与时间', slug: 'cpp/chrono', since: 'C++11' },
-  { label: '概念库', slug: 'cpp/concepts', since: 'C++20' },
-  { label: '通用工具库', slug: 'cpp/utility' },
-  { label: '编译器支持', slug: 'cpp/compiler_support' },
+  { label: '核心语言', enLabel: 'Core Language', slug: 'cpp/language' },
+  { label: '标准库标头', enLabel: 'Headers', slug: 'cpp/header' },
+  { label: '容器库', enLabel: 'Containers', slug: 'cpp/container' },
+  { label: '算法库', enLabel: 'Algorithms', slug: 'cpp/algorithm' },
+  { label: '范围库', enLabel: 'Ranges', slug: 'cpp/ranges', since: 'C++20' },
+  { label: '迭代器库', enLabel: 'Iterators', slug: 'cpp/iterator' },
+  { label: '内存管理库', enLabel: 'Memory', slug: 'cpp/memory' },
+  { label: '并发支持库', enLabel: 'Concurrency', slug: 'cpp/thread', since: 'C++11' },
+  { label: '字符串库', enLabel: 'Strings', slug: 'cpp/string' },
+  { label: '输入输出与格式化', enLabel: 'I/O & Format', slug: 'cpp/io' },
+  { label: '数值计算库', enLabel: 'Numerics', slug: 'cpp/numeric' },
+  { label: '日期与时间', enLabel: 'Date & Time', slug: 'cpp/chrono', since: 'C++11' },
+  { label: '概念库', enLabel: 'Concepts', slug: 'cpp/concepts', since: 'C++20' },
+  { label: '通用工具库', enLabel: 'Utilities', slug: 'cpp/utility' },
+  { label: '编译器支持', enLabel: 'Compiler Support', slug: 'cpp/compiler_support' },
 ];
 
 const C_DOMAINS: DomainLink[] = [
-  { label: 'C 语言核心', slug: 'c/language' },
-  { label: 'C 标准头文件', slug: 'c/header' },
-  { label: '字符串与字节库', slug: 'c/string' },
-  { label: '输入输出支持', slug: 'c/io' },
-  { label: '动态内存管理', slug: 'c/memory' },
-  { label: '算法与数值', slug: 'c/numeric' },
-  { label: '并发线程支持', slug: 'c/thread', since: 'C11' },
-  { label: '编译器支持', slug: 'c/compiler_support' },
-];
-
-const QUICK_TOOLS = [
-  { to: '/headers', label: '标头与容器' },
-  { to: '/analytics', label: '编译器支持' },
-  { to: '/glossary', label: '双语术语' },
+  { label: 'C 语言核心', enLabel: 'C Core Language', slug: 'c/language' },
+  { label: 'C 标准头文件', enLabel: 'C Headers', slug: 'c/header' },
+  { label: '字符串与字节库', enLabel: 'Strings', slug: 'c/string' },
+  { label: '输入输出支持', enLabel: 'Input / Output', slug: 'c/io' },
+  { label: '动态内存管理', enLabel: 'Memory', slug: 'c/memory' },
+  { label: '算法与数值', enLabel: 'Numerics', slug: 'c/numeric' },
+  { label: '并发线程支持', enLabel: 'Concurrency', slug: 'c/thread', since: 'C11' },
+  { label: '编译器支持', enLabel: 'Compiler Support', slug: 'c/compiler_support' },
 ];
 
 export interface DocSidebarProps {
   currentSlug: string;
   pageLang?: 'cpp' | 'c' | 'meta';
   activeMenuId?: string;
+  menuLocale?: SiteLocale;
   breadcrumbs?: DocBreadcrumb[];
   mode?: 'rail' | 'drawer';
   onNavigate?: () => void;
@@ -231,11 +228,24 @@ export function DocSidebar({
   currentSlug,
   pageLang = 'cpp',
   activeMenuId,
+  menuLocale,
   breadcrumbs = [],
   mode = 'rail',
   onNavigate,
 }: DocSidebarProps) {
-  const { navMenus, bookmarks, toggleBookmark, standardFilter } = useApp();
+  const { locale, navMenusByLocale, bookmarks, toggleBookmark, standardFilter } = useApp();
+  const copy = UI_COPY[locale].doc.sidebar;
+  const effectiveMenuLocale = menuLocale ?? locale;
+  const navMenus = navMenusByLocale[effectiveMenuLocale];
+
+  const quickTools = useMemo(
+    () => [
+      { to: localePath('/headers', locale), label: copy.toolHeaders },
+      { to: localePath('/analytics', locale), label: copy.toolAnalytics },
+      { to: localePath('/glossary', locale), label: copy.toolGlossary },
+    ],
+    [locale, copy.toolHeaders, copy.toolAnalytics, copy.toolGlossary],
+  );
   const [tab, setTab] = useState<'context' | 'index'>('context');
   const [selectedMenuId, setSelectedMenuId] = useState<string | undefined>(activeMenuId);
   const [filter, setFilter] = useState('');
@@ -366,6 +376,7 @@ export function DocSidebar({
     return CPP_DOMAINS.filter(
       (d) =>
         d.label.toLowerCase().includes(normalizedQuery) ||
+        d.enLabel.toLowerCase().includes(normalizedQuery) ||
         d.slug.toLowerCase().includes(normalizedQuery) ||
         d.since?.toLowerCase().includes(normalizedQuery),
     );
@@ -376,6 +387,7 @@ export function DocSidebar({
     return C_DOMAINS.filter(
       (d) =>
         d.label.toLowerCase().includes(normalizedQuery) ||
+        d.enLabel.toLowerCase().includes(normalizedQuery) ||
         d.slug.toLowerCase().includes(normalizedQuery) ||
         d.since?.toLowerCase().includes(normalizedQuery),
     );
@@ -416,7 +428,7 @@ export function DocSidebar({
         <div
           className="flex items-center gap-4 border-b border-border/60"
           role="tablist"
-          aria-label="侧边栏视图切换"
+          aria-label={copy.tabsAria}
         >
           <button
             type="button"
@@ -430,7 +442,7 @@ export function DocSidebar({
                 : 'text-muted-foreground hover:text-foreground',
             )}
           >
-            当前目录
+            {copy.contextTab}
             {tab === 'context' && (
               <span className="absolute inset-x-0 -bottom-px h-[1.5px] bg-foreground" />
             )}
@@ -447,7 +459,7 @@ export function DocSidebar({
                 : 'text-muted-foreground hover:text-foreground',
             )}
           >
-            <span>全站</span>
+            <span>{copy.indexTab}</span>
             {bookmarks.length > 0 && (
               <span className="font-mono text-[10px] text-muted-foreground">
                 {bookmarks.length}
@@ -466,15 +478,15 @@ export function DocSidebar({
             type="text"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            placeholder="筛选…"
-            aria-label="筛选侧边栏目录"
+            placeholder={copy.filterPlaceholder}
+            aria-label={copy.filterAria}
             className="h-8 w-full rounded-md border border-border/70 bg-transparent pr-7 pl-8 text-xs text-foreground placeholder:text-muted-foreground/75 transition-colors focus:border-foreground/30 focus:outline-none"
           />
           {filter && (
             <button
               type="button"
               onClick={() => setFilter('')}
-              aria-label="清除筛选"
+              aria-label={copy.clearFilter}
               className="absolute top-1/2 right-1.5 -translate-y-1/2 cursor-pointer rounded p-0.5 text-muted-foreground hover:text-foreground"
             >
               <X className="h-3 w-3" />
@@ -482,7 +494,7 @@ export function DocSidebar({
           )}
         </div>
 
-        {/* Ancestor context level switcher inside 当前目录 */}
+        {/* Ancestor context level switcher */}
         {tab === 'context' && menuLevels.length > 1 && (
           <div className="mt-2 flex flex-wrap items-center gap-1">
             {menuLevels.map((lvl) => {
@@ -501,7 +513,7 @@ export function DocSidebar({
                       ? 'bg-secondary font-medium text-foreground'
                       : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground',
                   )}
-                  title={`切换到 ${lvl.label} 目录`}
+                  title={copy.switchMenuTitle(lvl.label)}
                 >
                   {lvl.label}
                 </button>
@@ -541,7 +553,7 @@ export function DocSidebar({
                 ))}
               </div>
             ) : !resolvedMenu ? (
-              <p className="py-6 text-xs text-muted-foreground">当前条目暂无上下文目录</p>
+              <p className="py-6 text-xs text-muted-foreground">{copy.noContextMenu}</p>
             ) : (
               <div>
                 <div className="mb-2 flex items-baseline justify-between gap-2 px-2">
@@ -549,13 +561,13 @@ export function DocSidebar({
                     {resolvedMenu.title}
                   </span>
                   <span className="shrink-0 font-mono text-[10px] text-muted-foreground/80">
-                    {normalizedQuery ? `${totalMatches} 匹配` : `${totalMatches}`}
+                    {normalizedQuery ? copy.matches(totalMatches) : `${totalMatches}`}
                   </span>
                 </div>
 
                 {filteredSections.length === 0 ? (
                   <p className="px-2 py-4 text-xs text-muted-foreground">
-                    未找到包含「{filter}」的目录项
+                    {copy.noMatch(filter)}
                   </p>
                 ) : (
                   <div className="space-y-3">
@@ -599,7 +611,7 @@ export function DocSidebar({
                                 return (
                                   <li key={`${idx}-${itemIdx}-${item.slug}`}>
                                     <Link
-                                      to={slugToRoute(itemSlug)}
+                                      to={slugToRoute(itemSlug, locale)}
                                       onClick={onNavigate}
                                       data-active-nav={isActive ? 'true' : undefined}
                                       title={displayLabel}
@@ -658,7 +670,7 @@ export function DocSidebar({
               {/* Bookmarks */}
               <div>
                 <div className="mb-1 flex items-center justify-between px-2 text-[11px] font-medium text-muted-foreground">
-                  <span>我的收藏</span>
+                  <span>{copy.myBookmarks}</span>
                   <span className="font-mono text-[10px] opacity-75">
                     {filteredBookmarks.length}
                   </span>
@@ -667,8 +679,8 @@ export function DocSidebar({
                 {filteredBookmarks.length === 0 ? (
                   <p className="px-2 py-1 text-xs leading-relaxed text-muted-foreground/75">
                     {bookmarks.length === 0
-                      ? '暂无收藏，点击文档顶部收藏图标即可固定。'
-                      : `没有匹配「${filter}」的收藏。`}
+                      ? copy.noBookmarks
+                      : copy.noMatchingBookmarks(filter)}
                   </p>
                 ) : (
                   <ul className="space-y-0.5">
@@ -678,7 +690,7 @@ export function DocSidebar({
                       return (
                         <li key={bm.slug} className="group flex items-center gap-1">
                           <Link
-                            to={slugToRoute(bmSlug)}
+                            to={slugToRoute(bmSlug, locale)}
                             onClick={onNavigate}
                             title={bm.title}
                             className={cn(
@@ -710,8 +722,8 @@ export function DocSidebar({
                                 header: bm.header,
                               })
                             }
-                            aria-label={`取消收藏 ${bm.title}`}
-                            title="取消收藏"
+                            aria-label={copy.removeBookmark(bm.title)}
+                            title={copy.removeBookmarkTitle}
                             className="shrink-0 cursor-pointer rounded p-1 text-muted-foreground opacity-65 transition-opacity hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100"
                           >
                             <X className="h-3 w-3" />
@@ -727,13 +739,13 @@ export function DocSidebar({
               {filteredCppDomains.length > 0 && (
                 <div className="border-t border-border/60 pt-4">
                   <div className="mb-1 flex items-center justify-between px-2 text-[11px] font-medium text-muted-foreground">
-                    <span>C++ 核心领域</span>
+                    <span>{copy.cppDomains}</span>
                     <Link
-                      to="/doc/cpp"
+                      to={slugToRoute('cpp', locale)}
                       onClick={onNavigate}
                       className="text-[11px] text-muted-foreground/80 transition-colors hover:text-foreground"
                     >
-                      总览
+                      {copy.overview}
                     </Link>
                   </div>
                   <ul className="space-y-0.5">
@@ -743,7 +755,7 @@ export function DocSidebar({
                       return (
                         <li key={d.slug}>
                           <Link
-                            to={slugToRoute(d.slug)}
+                            to={slugToRoute(d.slug, locale)}
                             onClick={onNavigate}
                             className={cn(
                               'relative flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-xs transition-colors',
@@ -758,7 +770,9 @@ export function DocSidebar({
                                 aria-hidden="true"
                               />
                             )}
-                            <span className="truncate">{d.label}</span>
+                            <span className="truncate">
+                              {locale === 'en' ? d.enLabel : d.label}
+                            </span>
                             {d.since && (
                               <span className="shrink-0 font-mono text-[10px] text-muted-foreground/75">
                                 {d.since}
@@ -776,13 +790,13 @@ export function DocSidebar({
               {filteredCDomains.length > 0 && (
                 <div className="border-t border-border/60 pt-4">
                   <div className="mb-1 flex items-center justify-between px-2 text-[11px] font-medium text-muted-foreground">
-                    <span>C 语言参考</span>
+                    <span>{copy.cDomains}</span>
                     <Link
-                      to="/doc/c"
+                      to={slugToRoute('c', locale)}
                       onClick={onNavigate}
                       className="text-[11px] text-muted-foreground/80 transition-colors hover:text-foreground"
                     >
-                      总览
+                      {copy.overview}
                     </Link>
                   </div>
                   <ul className="space-y-0.5">
@@ -792,7 +806,7 @@ export function DocSidebar({
                       return (
                         <li key={d.slug}>
                           <Link
-                            to={slugToRoute(d.slug)}
+                            to={slugToRoute(d.slug, locale)}
                             onClick={onNavigate}
                             className={cn(
                               'relative flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-xs transition-colors',
@@ -807,7 +821,9 @@ export function DocSidebar({
                                 aria-hidden="true"
                               />
                             )}
-                            <span className="truncate">{d.label}</span>
+                            <span className="truncate">
+                              {locale === 'en' ? d.enLabel : d.label}
+                            </span>
                             {d.since && (
                               <span className="shrink-0 font-mono text-[10px] text-muted-foreground/75">
                                 {d.since}
@@ -824,10 +840,10 @@ export function DocSidebar({
               {!normalizedQuery && (
                 <div className="border-t border-border/60 pt-4">
                   <div className="mb-1 px-2 text-[11px] font-medium text-muted-foreground">
-                    专题视图
+                    {copy.toolsHeading}
                   </div>
                   <ul className="space-y-0.5">
-                    {QUICK_TOOLS.map((tool) => (
+                    {quickTools.map((tool) => (
                       <li key={tool.to}>
                         <Link
                           to={tool.to}

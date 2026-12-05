@@ -1,10 +1,12 @@
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { UI_COPY } from '@/lib/i18n';
 import { normalizeSlug, slugToRoute } from '@/lib/slug';
-import type { CppStandardFilter } from '@/types/content';
+import type { CppStandardFilter, SiteLocale } from '@/types/content';
 
 export interface DocArticleBodyProps {
   slug: string;
+  locale: SiteLocale;
   html: string;
   lang: 'cpp' | 'c' | 'meta';
   standardFilter: CppStandardFilter;
@@ -80,7 +82,11 @@ interface CodeBlockMeta {
   godboltLang: 'c++' | 'c' | null;
 }
 
-function detectCodeBlockMeta(block: HTMLElement, pageLang: 'cpp' | 'c' | 'meta'): CodeBlockMeta {
+function detectCodeBlockMeta(
+  block: HTMLElement,
+  pageLang: 'cpp' | 'c' | 'meta',
+  outputBadge: string,
+): CodeBlockMeta {
   const cls = block.classList;
   if (
     cls.contains('mw-highlight-lang-text') ||
@@ -89,7 +95,7 @@ function detectCodeBlockMeta(block: HTMLElement, pageLang: 'cpp' | 'c' | 'meta')
     cls.contains('mw-highlight-lang-plain')
   ) {
     return {
-      badge: '输出',
+      badge: outputBadge,
       isOutput: true,
       godboltLang: null,
     };
@@ -433,7 +439,11 @@ function normalizeDeclarationTables(container: HTMLElement) {
  * Turns MediaWiki `table.mw-collapsible` blocks (e.g. "延伸内容" on value_category/lambda)
  * into clean, dual-theme interactive disclosure cards, and strips legacy white/silver inline styles.
  */
-function enhanceCollapsibles(container: HTMLElement, ac: AbortController) {
+function enhanceCollapsibles(
+  container: HTMLElement,
+  ac: AbortController,
+  labels: { expand: string; collapse: string; expandDetail: string },
+) {
   const collapsibles = container.querySelectorAll<HTMLTableElement>('table.mw-collapsible');
 
   collapsibles.forEach((table) => {
@@ -483,7 +493,7 @@ function enhanceCollapsibles(container: HTMLElement, ac: AbortController) {
     table.classList.add('cppref-collapsible-card');
     table.setAttribute('data-collapsed', startsCollapsed ? 'true' : 'false');
 
-    const titleText = headerCell.textContent?.trim() || '展开详情';
+    const titleText = headerCell.textContent?.trim() || labels.expandDetail;
     headerCell.textContent = '';
 
     const btn = document.createElement('button');
@@ -499,7 +509,7 @@ function enhanceCollapsibles(container: HTMLElement, ac: AbortController) {
     statusWrap.className = 'cppref-collapsible-status';
 
     const statusLabel = document.createElement('span');
-    statusLabel.textContent = startsCollapsed ? '展开' : '收起';
+    statusLabel.textContent = startsCollapsed ? labels.expand : labels.collapse;
 
     statusWrap.appendChild(statusLabel);
     statusWrap.appendChild(createChevronSvg());
@@ -515,7 +525,7 @@ function enhanceCollapsibles(container: HTMLElement, ac: AbortController) {
         const nextCollapsed = !isCollapsed;
         table.setAttribute('data-collapsed', nextCollapsed ? 'true' : 'false');
         btn.setAttribute('aria-expanded', nextCollapsed ? 'false' : 'true');
-        statusLabel.textContent = nextCollapsed ? '展开' : '收起';
+        statusLabel.textContent = nextCollapsed ? labels.expand : labels.collapse;
       },
       { signal: ac.signal },
     );
@@ -524,6 +534,7 @@ function enhanceCollapsibles(container: HTMLElement, ac: AbortController) {
 
 export function DocArticleBody({
   slug,
+  locale,
   html,
   lang,
   standardFilter,
@@ -532,6 +543,7 @@ export function DocArticleBody({
 }: DocArticleBodyProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const articleCopy = UI_COPY[locale].doc.article;
 
   // Populate raw HTML and run one-time DOM post-enhancements per article load.
   // Because React does not manage children via dangerouslySetInnerHTML here,
@@ -579,7 +591,7 @@ export function DocArticleBody({
     });
 
     // 4. Turn MediaWiki collapsible boxes into accessible dual-theme disclosure cards
-    enhanceCollapsibles(container, ac);
+    enhanceCollapsibles(container, ac, articleCopy);
 
     // 5. Wrap wide reference tables in horizontal scroll containers (never double-wrap nested tables)
     const primaryTables = container.querySelectorAll<HTMLTableElement>(
@@ -631,7 +643,7 @@ export function DocArticleBody({
       if (!pre) return;
 
       const code = (pre.textContent ?? '').replace(/^\n/, '').replace(/\n$/, '');
-      const meta = detectCodeBlockMeta(block, lang);
+      const meta = detectCodeBlockMeta(block, lang, articleCopy.output);
       const runnable = !meta.isOutput && meta.godboltLang !== null && isRunnableSnippet(code);
 
       const shell = document.createElement('div');
@@ -641,12 +653,10 @@ export function DocArticleBody({
       const toolbar = document.createElement('div');
       toolbar.className = 'cppref-code-toolbar';
 
-      // Left: plain monospace language label
       const langLabel = document.createElement('span');
       langLabel.className = 'font-mono text-[11px] font-medium tracking-wide text-muted-foreground';
       langLabel.textContent = meta.badge;
 
-      // Right: quiet monochrome ghost actions (复制 · Godbolt ↗)
       const actions = document.createElement('div');
       actions.className = 'flex items-center gap-1';
 
@@ -654,7 +664,7 @@ export function DocArticleBody({
       copyBtn.type = 'button';
       copyBtn.className =
         'cursor-pointer rounded px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-secondary/80 hover:text-foreground';
-      copyBtn.textContent = '复制';
+      copyBtn.textContent = articleCopy.copy;
 
       let resetTimer: number | undefined;
       copyBtn.addEventListener(
@@ -662,11 +672,11 @@ export function DocArticleBody({
         () => {
           void copyTextToClipboard(code).then((ok) => {
             if (!ok || ac.signal.aborted) return;
-            copyBtn.textContent = '已复制';
+            copyBtn.textContent = articleCopy.copied;
             copyBtn.classList.add('text-foreground');
             if (resetTimer !== undefined) window.clearTimeout(resetTimer);
             resetTimer = window.setTimeout(() => {
-              copyBtn.textContent = '复制';
+              copyBtn.textContent = articleCopy.copy;
               copyBtn.classList.remove('text-foreground');
             }, 1800);
             timers.push(resetTimer);
@@ -688,7 +698,7 @@ export function DocArticleBody({
         runLink.href = buildGodboltUrl(code, meta.godboltLang);
         runLink.target = '_blank';
         runLink.rel = 'noopener noreferrer';
-        runLink.title = '在 Compiler Explorer (Godbolt) 中编译运行此示例';
+        runLink.title = articleCopy.godboltTitle;
         runLink.className =
           'rounded px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground! no-underline! transition-colors hover:bg-secondary/80 hover:text-foreground! hover:no-underline!';
         runLink.textContent = 'Godbolt ↗';
@@ -721,7 +731,7 @@ export function DocArticleBody({
         'cppref-diagram-wrap group relative my-3.5 inline-block max-w-full cursor-zoom-in align-middle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:rounded-xl';
       figure.setAttribute('role', 'button');
       figure.setAttribute('tabindex', '0');
-      figure.setAttribute('aria-label', '点击放大镜精读图表');
+      figure.setAttribute('aria-label', articleCopy.zoomAria);
 
       // Move default vertical margin from img onto figure so the hover badge hugs the frame
       img.style.margin = '0';
@@ -732,7 +742,7 @@ export function DocArticleBody({
       badge.className =
         'pointer-events-none absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-border/80 bg-background/90 px-2 py-1 text-[11px] font-medium leading-none text-foreground/85 opacity-0 shadow-sm backdrop-blur-md transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100';
       badge.appendChild(createZoomInSvg());
-      badge.appendChild(document.createTextNode('点击放大镜精读'));
+      badge.appendChild(document.createTextNode(articleCopy.zoomBadge));
 
       img.parentNode.insertBefore(figure, img);
       figure.appendChild(img);
@@ -745,7 +755,7 @@ export function DocArticleBody({
         window.clearTimeout(t);
       }
     };
-  }, [slug, html, lang]);
+  }, [slug, locale, html, lang, articleCopy]);
 
   // Delegated SPA link & diagram inspection interception
   const handleClick = useCallback(
@@ -789,12 +799,12 @@ export function DocArticleBody({
 
         if (normalizedTarget === slug && docHash) {
           scrollToHashTarget(docHash);
-          navigate(slugToRoute(normalizedTarget, docHash));
+          navigate(slugToRoute(normalizedTarget, locale, docHash));
           onHashNavigate?.(docHash);
           return;
         }
 
-        navigate(slugToRoute(normalizedTarget, docHash));
+        navigate(slugToRoute(normalizedTarget, locale, docHash));
         return;
       }
 
@@ -810,12 +820,12 @@ export function DocArticleBody({
         return;
       }
 
-      if (href.startsWith('/doc/')) {
+      if (href.startsWith('/doc/') || href.startsWith('/zh/doc/') || href.startsWith('/en/doc/')) {
         e.preventDefault();
         navigate(href);
       }
     },
-    [slug, navigate, onHashNavigate, onInspectDiagram],
+    [slug, locale, navigate, onHashNavigate, onInspectDiagram],
   );
 
   const handleKeyDown = useCallback(

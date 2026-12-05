@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ProgressiveBlur } from '@/components/ui/progressive-blur';
+import { useApp } from '@/context/app-context';
+import { UI_COPY } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { DocHeading } from '@/types/content';
 
@@ -10,6 +12,8 @@ export interface DocTocProps {
 }
 
 export function DocToc({ slug, headings, activeHash }: DocTocProps) {
+  const { locale } = useApp();
+  const copy = UI_COPY[locale].doc.toc;
   const [activeId, setActiveId] = useState<string>(() => headings[0]?.id ?? '');
   const [showTopBlur, setShowTopBlur] = useState(false);
   const [showBackTop, setShowBackTop] = useState(false);
@@ -177,13 +181,13 @@ export function DocToc({ slug, headings, activeHash }: DocTocProps) {
   return (
     <aside
       className="sticky top-[68px] hidden shrink-0 self-start xl:block xl:w-52"
-      aria-label="本页目录"
+      aria-label={copy.heading}
     >
       <div className="flex max-h-[calc(100vh-5.25rem)] flex-col">
-        <div className="mb-3 text-xs font-medium text-muted-foreground">本页目录</div>
+        <div className="mb-3 text-xs font-medium text-muted-foreground">{copy.heading}</div>
 
         {headings.length === 0 ? (
-          <p className="text-xs leading-relaxed text-muted-foreground/70">本页无细分小节</p>
+          <p className="text-xs leading-relaxed text-muted-foreground/70">{copy.empty}</p>
         ) : (
           <div className="relative min-h-0 flex-1 overflow-hidden">
             {showTopBlur && (
@@ -243,7 +247,7 @@ export function DocToc({ slug, headings, activeHash }: DocTocProps) {
               onClick={handleScrollTop}
               className="cursor-pointer text-xs text-muted-foreground transition-colors hover:text-foreground"
             >
-              ↑ 返回顶部
+              {copy.backToTop}
             </button>
           </div>
         )}

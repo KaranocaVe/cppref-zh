@@ -17,9 +17,10 @@ import { HeatmapReveal } from '@/components/canvasui/HeatmapReveal';
 import { GlareHover } from '@/components/ui/glare-hover';
 import { HyperText } from '@/components/ui/hyper-text';
 import { useApp } from '@/context/app-context';
+import { UI_COPY } from '@/lib/i18n';
 import { slugToRoute } from '@/lib/slug';
 import { cn } from '@/lib/utils';
-import type { HeaderEntry } from '@/types/content';
+import type { HeaderEntry, SiteLocale } from '@/types/content';
 import {
   CollapseButton,
   File,
@@ -38,8 +39,10 @@ type ComplexityTone = 'o1' | 'o1-amort' | 'ologn' | 'on' | 'na';
 
 interface ComplexityCell {
   label: string;
+  enLabel?: string;
   tone: ComplexityTone;
   note?: string;
+  enNote?: string;
 }
 
 type ContainerFamily = 'sequence' | 'associative' | 'unordered' | 'view-flat';
@@ -56,9 +59,13 @@ interface ContainerSpec {
   middleOps: ComplexityCell;
   lookup: ComplexityCell;
   memoryLayout: string;
+  enMemoryLayout: string;
   cacheLocality: '极高' | '高' | '中' | '低';
+  enCacheLocality: 'Very High' | 'High' | 'Medium' | 'Low';
   invalidationRisk: string;
+  enInvalidationRisk: string;
   useCase: string;
+  enUseCase: string;
 }
 
 const STL_CONTAINERS: ContainerSpec[] = [
@@ -69,28 +76,36 @@ const STL_CONTAINERS: ContainerSpec[] = [
     family: 'sequence',
     randomAccess: { label: 'O(1)', tone: 'o1' },
     frontOps: { label: 'O(n)', tone: 'on' },
-    backOps: { label: 'O(1) 均摊', tone: 'o1-amort', note: '扩容时 O(n)' },
+    backOps: { label: 'O(1) 均摊', enLabel: 'O(1) amort.', tone: 'o1-amort', note: '扩容时 O(n)', enNote: 'O(n) on realloc' },
     middleOps: { label: 'O(n)', tone: 'on' },
-    lookup: { label: 'O(n)', tone: 'on', note: '有序二分 O(log n)' },
+    lookup: { label: 'O(n)', tone: 'on', note: '有序二分 O(log n)', enNote: 'O(log n) if sorted' },
     memoryLayout: '单块连续堆内存',
+    enMemoryLayout: 'Single contiguous heap buffer',
     cacheLocality: '极高',
+    enCacheLocality: 'Very High',
     invalidationRisk: '扩容时全部失效；中间增删使后续元素失效',
+    enInvalidationRisk: 'All invalidated on reallocation; trailing elements on mid insert/erase',
     useCase: '绝大多数场景的默认首选容器，缓存命中与迭代性能最优。',
+    enUseCase: 'Default container of choice; optimal cache locality and iteration speed.',
   },
   {
     name: 'std::deque',
     header: '<deque>',
     slug: 'cpp/container/deque',
     family: 'sequence',
-    randomAccess: { label: 'O(1)', tone: 'o1', note: '两次寻址' },
-    frontOps: { label: 'O(1) 均摊', tone: 'o1-amort' },
-    backOps: { label: 'O(1) 均摊', tone: 'o1-amort' },
+    randomAccess: { label: 'O(1)', tone: 'o1', note: '两次寻址', enNote: '2 indirections' },
+    frontOps: { label: 'O(1) 均摊', enLabel: 'O(1) amort.', tone: 'o1-amort' },
+    backOps: { label: 'O(1) 均摊', enLabel: 'O(1) amort.', tone: 'o1-amort' },
     middleOps: { label: 'O(n)', tone: 'on' },
     lookup: { label: 'O(n)', tone: 'on' },
     memoryLayout: '定长分段连续块 + 中控映射表',
+    enMemoryLayout: 'Chunked contiguous blocks + pointer map',
     cacheLocality: '高',
+    enCacheLocality: 'High',
     invalidationRisk: '首尾插入不失效引用/指针，但迭代器失效；中间增删全部失效',
+    enInvalidationRisk: 'Ends preserve references/pointers (iterators invalidate); middle invalidates all',
     useCase: '需要两端 O(1) 进出且避免整块重分配的队列或滑动窗口。',
+    enUseCase: 'Double-ended queues and sliding windows needing O(1) pushes without full realloc.',
   },
   {
     name: 'std::list',
@@ -100,12 +115,16 @@ const STL_CONTAINERS: ContainerSpec[] = [
     randomAccess: { label: 'N/A', tone: 'na' },
     frontOps: { label: 'O(1)', tone: 'o1' },
     backOps: { label: 'O(1)', tone: 'o1' },
-    middleOps: { label: 'O(1)', tone: 'o1', note: '已知迭代器' },
+    middleOps: { label: 'O(1)', tone: 'o1', note: '已知迭代器', enNote: 'given iterator' },
     lookup: { label: 'O(n)', tone: 'on' },
     memoryLayout: '分散堆节点（双向链表）',
+    enMemoryLayout: 'Dispersed heap nodes (doubly-linked)',
     cacheLocality: '低',
+    enCacheLocality: 'Low',
     invalidationRisk: '仅被删节点自身的迭代器与引用失效，支持 O(1) splice',
+    enInvalidationRisk: 'Only erased node invalidates; supports O(1) splice',
     useCase: '需要稳定节点引用及已知位置拼接（如 LRU 缓存）。',
+    enUseCase: 'Stable node references and O(1) splicing (e.g. LRU caches).',
   },
   {
     name: 'std::forward_list',
@@ -116,12 +135,16 @@ const STL_CONTAINERS: ContainerSpec[] = [
     randomAccess: { label: 'N/A', tone: 'na' },
     frontOps: { label: 'O(1)', tone: 'o1' },
     backOps: { label: 'N/A', tone: 'na' },
-    middleOps: { label: 'O(1)', tone: 'o1', note: 'insert_after' },
+    middleOps: { label: 'O(1)', tone: 'o1', note: 'insert_after', enNote: 'insert_after' },
     lookup: { label: 'O(n)', tone: 'on' },
     memoryLayout: '分散堆节点（单向链表，无 size 开销）',
+    enMemoryLayout: 'Singly-linked heap nodes (no size overhead)',
     cacheLocality: '低',
+    enCacheLocality: 'Low',
     invalidationRisk: '仅被删节点自身失效',
+    enInvalidationRisk: 'Only erased node invalidates',
     useCase: '对每节点内存开销敏感的单向链式结构。',
+    enUseCase: 'Memory-tight singly-linked chains where bidirectional traversal is unneeded.',
   },
   {
     name: 'std::array',
@@ -130,14 +153,18 @@ const STL_CONTAINERS: ContainerSpec[] = [
     since: 'C++11',
     family: 'sequence',
     randomAccess: { label: 'O(1)', tone: 'o1' },
-    frontOps: { label: 'N/A', tone: 'na', note: '定长' },
-    backOps: { label: 'N/A', tone: 'na', note: '定长' },
-    middleOps: { label: 'N/A', tone: 'na', note: '定长' },
+    frontOps: { label: 'N/A', tone: 'na', note: '定长', enNote: 'fixed size' },
+    backOps: { label: 'N/A', tone: 'na', note: '定长', enNote: 'fixed size' },
+    middleOps: { label: 'N/A', tone: 'na', note: '定长', enNote: 'fixed size' },
     lookup: { label: 'O(n)', tone: 'on' },
     memoryLayout: '栈 / 聚合内联连续内存，零堆分配',
+    enMemoryLayout: 'Inline contiguous storage, zero heap alloc',
     cacheLocality: '极高',
+    enCacheLocality: 'Very High',
     invalidationRisk: '无动态扩容，生命周期内迭代器恒有效',
+    enInvalidationRisk: 'Never reallocates; iterators remain valid for lifetime',
     useCase: '编译期长度已知的定长数组，替代 C 风格裸数组并兼容 STL 算法。',
+    enUseCase: 'Compile-time fixed arrays replacing raw C arrays with full STL support.',
   },
   {
     name: 'std::span',
@@ -146,14 +173,18 @@ const STL_CONTAINERS: ContainerSpec[] = [
     since: 'C++20',
     family: 'view-flat',
     randomAccess: { label: 'O(1)', tone: 'o1' },
-    frontOps: { label: 'N/A', tone: 'na', note: '非拥有视图' },
-    backOps: { label: 'N/A', tone: 'na', note: '非拥有视图' },
-    middleOps: { label: 'N/A', tone: 'na', note: 'subspan 切片' },
+    frontOps: { label: 'N/A', tone: 'na', note: '非拥有视图', enNote: 'non-owning' },
+    backOps: { label: 'N/A', tone: 'na', note: '非拥有视图', enNote: 'non-owning' },
+    middleOps: { label: 'N/A', tone: 'na', note: 'subspan 切片', enNote: 'subspan slice' },
     lookup: { label: 'O(n)', tone: 'on' },
     memoryLayout: '非拥有视图（指针 + 长度，不分配）',
+    enMemoryLayout: 'Non-owning view (pointer + extent)',
     cacheLocality: '极高',
+    enCacheLocality: 'Very High',
     invalidationRisk: '取决于底层连续存储的生命周期与重分配',
+    enInvalidationRisk: 'Tied to underlying contiguous storage lifetime',
     useCase: '函数传参替代 (T*, size_t)，零拷贝统一 vector / array / C 数组。',
+    enUseCase: 'Zero-copy parameter type unifying vector, array, and C arrays.',
   },
   {
     name: 'std::set',
@@ -166,9 +197,13 @@ const STL_CONTAINERS: ContainerSpec[] = [
     middleOps: { label: 'O(log n)', tone: 'ologn' },
     lookup: { label: 'O(log n)', tone: 'ologn' },
     memoryLayout: '节点式平衡红黑树（有序去重）',
+    enMemoryLayout: 'Balanced red-black tree nodes (ordered)',
     cacheLocality: '低',
+    enCacheLocality: 'Low',
     invalidationRisk: '增删不使其他元素迭代器或引用失效',
+    enInvalidationRisk: 'Insert/erase never invalidates other elements',
     useCase: '需要动态维护有序集合、区间查询（lower_bound）与节点稳定性。',
+    enUseCase: 'Dynamic ordered sets requiring range queries (lower_bound) and node stability.',
   },
   {
     name: 'std::map',
@@ -181,9 +216,13 @@ const STL_CONTAINERS: ContainerSpec[] = [
     middleOps: { label: 'O(log n)', tone: 'ologn' },
     lookup: { label: 'O(log n)', tone: 'ologn' },
     memoryLayout: '节点式红黑树（按键有序）',
+    enMemoryLayout: 'Red-black tree nodes sorted by key',
     cacheLocality: '低',
+    enCacheLocality: 'Low',
     invalidationRisk: '仅被删键值对失效，支持 extract 节点转移',
+    enInvalidationRisk: 'Only erased entries invalidate; supports node extract()',
     useCase: '需要按键有序遍历、最坏 O(log n) 延迟与稳定引用的映射。',
+    enUseCase: 'Ordered key-value maps with guaranteed O(log n) worst-case bounds.',
   },
   {
     name: 'std::unordered_set',
@@ -192,14 +231,18 @@ const STL_CONTAINERS: ContainerSpec[] = [
     since: 'C++11',
     family: 'unordered',
     randomAccess: { label: 'N/A', tone: 'na' },
-    frontOps: { label: 'O(1) 均摊', tone: 'o1-amort', note: '最坏 O(n)' },
-    backOps: { label: 'O(1) 均摊', tone: 'o1-amort', note: '最坏 O(n)' },
-    middleOps: { label: 'O(1) 均摊', tone: 'o1-amort', note: '最坏 O(n)' },
-    lookup: { label: 'O(1) 均摊', tone: 'o1-amort', note: '最坏 O(n)' },
+    frontOps: { label: 'O(1) 均摊', enLabel: 'O(1) amort.', tone: 'o1-amort', note: '最坏 O(n)', enNote: 'O(n) worst' },
+    backOps: { label: 'O(1) 均摊', enLabel: 'O(1) amort.', tone: 'o1-amort', note: '最坏 O(n)', enNote: 'O(n) worst' },
+    middleOps: { label: 'O(1) 均摊', enLabel: 'O(1) amort.', tone: 'o1-amort', note: '最坏 O(n)', enNote: 'O(n) worst' },
+    lookup: { label: 'O(1) 均摊', enLabel: 'O(1) amort.', tone: 'o1-amort', note: '最坏 O(n)', enNote: 'O(n) worst' },
     memoryLayout: '哈希桶数组 + 拉链节点',
+    enMemoryLayout: 'Hash bucket array + chained nodes',
     cacheLocality: '中',
+    enCacheLocality: 'Medium',
     invalidationRisk: 'rehash 使全部迭代器失效，元素指针与引用保持有效',
+    enInvalidationRisk: 'Rehash invalidates iterators; references and pointers stay valid',
     useCase: '无需顺序、哈希分布良好时的高频存在性检查。',
+    enUseCase: 'Fast average-case membership checks when ordering is unnecessary.',
   },
   {
     name: 'std::unordered_map',
@@ -208,14 +251,18 @@ const STL_CONTAINERS: ContainerSpec[] = [
     since: 'C++11',
     family: 'unordered',
     randomAccess: { label: 'N/A', tone: 'na' },
-    frontOps: { label: 'O(1) 均摊', tone: 'o1-amort', note: '最坏 O(n)' },
-    backOps: { label: 'O(1) 均摊', tone: 'o1-amort', note: '最坏 O(n)' },
-    middleOps: { label: 'O(1) 均摊', tone: 'o1-amort', note: '最坏 O(n)' },
-    lookup: { label: 'O(1) 均摊', tone: 'o1-amort', note: '最坏 O(n)' },
+    frontOps: { label: 'O(1) 均摊', enLabel: 'O(1) amort.', tone: 'o1-amort', note: '最坏 O(n)', enNote: 'O(n) worst' },
+    backOps: { label: 'O(1) 均摊', enLabel: 'O(1) amort.', tone: 'o1-amort', note: '最坏 O(n)', enNote: 'O(n) worst' },
+    middleOps: { label: 'O(1) 均摊', enLabel: 'O(1) amort.', tone: 'o1-amort', note: '最坏 O(n)', enNote: 'O(n) worst' },
+    lookup: { label: 'O(1) 均摊', enLabel: 'O(1) amort.', tone: 'o1-amort', note: '最坏 O(n)', enNote: 'O(n) worst' },
     memoryLayout: '哈希桶数组 + 拉链节点',
+    enMemoryLayout: 'Hash bucket array + chained nodes',
     cacheLocality: '中',
+    enCacheLocality: 'Medium',
     invalidationRisk: 'rehash 使迭代器失效，元素引用仍稳定；建议提前 reserve()',
+    enInvalidationRisk: 'Rehash invalidates iterators (refs stay stable); call reserve() upfront',
     useCase: '通用键值查找，配合 reserve 与透明哈希（C++20）减少临时分配。',
+    enUseCase: 'General hash lookup; pair with reserve() and transparent hashing (C++20).',
   },
   {
     name: 'std::flat_map',
@@ -223,35 +270,20 @@ const STL_CONTAINERS: ContainerSpec[] = [
     slug: 'cpp/container/flat_map',
     since: 'C++23',
     family: 'view-flat',
-    randomAccess: { label: 'O(1)', tone: 'o1', note: '底层有序数组' },
+    randomAccess: { label: 'O(1)', tone: 'o1', note: '底层有序数组', enNote: 'sorted arrays' },
     frontOps: { label: 'O(n)', tone: 'on' },
-    backOps: { label: 'O(n)', tone: 'on', note: '有序尾插 O(1) 均摊' },
+    backOps: { label: 'O(n)', tone: 'on', note: '有序尾插 O(1) 均摊', enNote: 'O(1) sorted back' },
     middleOps: { label: 'O(n)', tone: 'on' },
-    lookup: { label: 'O(log n)', tone: 'ologn', note: '连续内存二分' },
+    lookup: { label: 'O(log n)', tone: 'ologn', note: '连续内存二分', enNote: 'contiguous bsearch' },
     memoryLayout: '分离的连续 keys + values 顺序容器',
+    enMemoryLayout: 'Separate contiguous keys & values buffers',
     cacheLocality: '极高',
+    enCacheLocality: 'Very High',
     invalidationRisk: '任意插入/删除均可能使全部迭代器与引用失效',
+    enInvalidationRisk: 'Any insert or erase may invalidate all iterators and references',
     useCase: '读多写少、内存敏感或中小规模有序映射，查询与遍历快于 std::map。',
+    enUseCase: 'Read-heavy or memory-tight ordered maps; much faster lookup/iteration than std::map.',
   },
-];
-
-const STD_FILTER_OPTIONS: { value: StdFilter; label: string }[] = [
-  { value: 'ALL', label: '全部' },
-  { value: 'C++98', label: 'C++98' },
-  { value: 'C++11', label: 'C++11' },
-  { value: 'C++14', label: 'C++14' },
-  { value: 'C++17', label: 'C++17' },
-  { value: 'C++20', label: 'C++20' },
-  { value: 'C++23', label: 'C++23' },
-  { value: 'C++26', label: 'C++26' },
-];
-
-const CONTAINER_FAMILIES: { id: 'all' | ContainerFamily; label: string }[] = [
-  { id: 'all', label: '全部' },
-  { id: 'sequence', label: '序列容器' },
-  { id: 'associative', label: '关联容器' },
-  { id: 'unordered', label: '无序容器' },
-  { id: 'view-flat', label: '视图与扁平' },
 ];
 
 function stdBadgeClass(since?: string): string {
@@ -269,7 +301,9 @@ function stdBadgeClass(since?: string): string {
   return 'border-border/75 bg-secondary/60 text-muted-foreground';
 }
 
-function ComplexityBadge({ cell }: { cell: ComplexityCell }) {
+function ComplexityBadge({ cell, locale }: { cell: ComplexityCell; locale: SiteLocale }) {
+  const displayLabel = locale === 'en' ? (cell.enLabel ?? cell.label) : cell.label;
+  const displayNote = locale === 'en' ? (cell.enNote ?? cell.note) : cell.note;
   return (
     <div className="flex flex-col items-start gap-0.5">
       <span
@@ -286,10 +320,10 @@ function ComplexityBadge({ cell }: { cell: ComplexityCell }) {
           cell.tone === 'na' && 'border-border/70 bg-secondary/50 text-muted-foreground',
         )}
       >
-        {cell.label}
+        {displayLabel}
       </span>
-      {cell.note && (
-        <span className="text-[10px] leading-tight text-muted-foreground">{cell.note}</span>
+      {displayNote && (
+        <span className="text-[10px] leading-tight text-muted-foreground">{displayNote}</span>
       )}
     </div>
   );
@@ -315,8 +349,34 @@ function HeadersSkeleton() {
 }
 
 export function HeadersPage() {
-  const { headers, ensureHeaders, isDark } = useApp();
+  const { locale, headers, ensureHeaders, isDark } = useApp();
   const navigate = useNavigate();
+  const copy = UI_COPY[locale].headers;
+
+  const stdFilterOptions: { value: StdFilter; label: string }[] = useMemo(
+    () => [
+      { value: 'ALL', label: copy.all },
+      { value: 'C++98', label: 'C++98' },
+      { value: 'C++11', label: 'C++11' },
+      { value: 'C++14', label: 'C++14' },
+      { value: 'C++17', label: 'C++17' },
+      { value: 'C++20', label: 'C++20' },
+      { value: 'C++23', label: 'C++23' },
+      { value: 'C++26', label: 'C++26' },
+    ],
+    [copy.all],
+  );
+
+  const containerFamilies: { id: 'all' | ContainerFamily; label: string }[] = useMemo(
+    () => [
+      { id: 'all', label: copy.families.all },
+      { id: 'sequence', label: copy.families.sequence },
+      { id: 'associative', label: copy.families.associative },
+      { id: 'unordered', label: copy.families.unordered },
+      { id: 'view-flat', label: copy.families['view-flat'] },
+    ],
+    [copy.families],
+  );
 
   const [activeTab, setActiveTab] = useState<PageTab>('headers');
   const [tabSwitching, setTabSwitching] = useState(false);
@@ -342,8 +402,13 @@ export function HeadersPage() {
   );
 
   useEffect(() => {
-    void ensureHeaders();
-  }, [ensureHeaders]);
+    void ensureHeaders(locale);
+    setActiveGroup(null);
+  }, [ensureHeaders, locale]);
+
+  useEffect(() => {
+    document.title = `${copy.title} — ${UI_COPY[locale].docTitleSuffix}`;
+  }, [copy.title, locale]);
 
   useEffect(() => {
     return () => {
@@ -406,8 +471,17 @@ export function HeadersPage() {
   );
 
   const initialExpanded = useMemo(
-    () => ['group:容器库', 'group:范围库', 'group:算法库', 'group:并发支持库', 'group:内存管理库'],
-    [],
+    () =>
+      locale === 'en'
+        ? [
+            'group:Containers library',
+            'group:Ranges library',
+            'group:Algorithms library',
+            'group:Concurrency support library',
+            'group:Memory management library',
+          ]
+        : ['group:容器库', 'group:范围库', 'group:算法库', 'group:并发支持库', 'group:内存管理库'],
+    [locale],
   );
 
   const filteredHeaders = useMemo(() => {
@@ -494,13 +568,13 @@ export function HeadersPage() {
           <div className="px-4 py-6 sm:px-8 sm:py-7">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-[28px]">
-                标准库标头与容器复杂度
+                {copy.title}
               </h1>
 
               {/* Segmented Tab Switch */}
               <div
                 role="tablist"
-                aria-label="页面视图切换"
+                aria-label={copy.tabAria}
                 className="inline-flex self-start rounded-lg border border-border/80 bg-secondary/45 p-0.5 sm:self-auto"
               >
                 <button
@@ -515,7 +589,7 @@ export function HeadersPage() {
                       : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  标头目录 · <span className="font-mono">{counts.total}</span>
+                  {copy.tabHeaders} · <span className="font-mono">{counts.total}</span>
                 </button>
                 <button
                   type="button"
@@ -529,7 +603,7 @@ export function HeadersPage() {
                       : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  容器复杂度 · <span className="font-mono">{STL_CONTAINERS.length}</span>
+                  {copy.tabContainers} · <span className="font-mono">{STL_CONTAINERS.length}</span>
                 </button>
               </div>
             </div>
@@ -544,14 +618,14 @@ export function HeadersPage() {
                       type="text"
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
-                      placeholder="搜索 <vector>、ranges、并发…"
+                      placeholder={copy.searchPlaceholder}
                       className="h-8.5 w-full rounded-lg border border-border/80 bg-background/95 pr-8 pl-8.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-foreground/40 focus:outline-none"
                     />
                     {query && (
                       <button
                         type="button"
                         onClick={() => setQuery('')}
-                        aria-label="清空搜索"
+                        aria-label={copy.clearSearch}
                         className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
                       >
                         <X className="h-3.5 w-3.5" />
@@ -563,7 +637,7 @@ export function HeadersPage() {
                   <div className="inline-flex rounded-lg border border-border/80 bg-secondary/40 p-0.5">
                     {(
                       [
-                        { id: 'all', label: `全部 ${counts.total}` },
+                        { id: 'all', label: `${copy.all} ${counts.total}` },
                         { id: 'cpp', label: `C++ ${counts.cpp}` },
                         { id: 'c', label: `C ${counts.c}` },
                       ] as const
@@ -591,7 +665,7 @@ export function HeadersPage() {
 
                 {/* Standard filter pills */}
                 <div className="flex flex-wrap items-center gap-1">
-                  {STD_FILTER_OPTIONS.map((opt) => (
+                  {stdFilterOptions.map((opt) => (
                     <button
                       key={opt.value}
                       type="button"
@@ -629,8 +703,8 @@ export function HeadersPage() {
         >
       {/* TAB 1: Headers Directory (Borderless Sticky FileTree + Hairline 3-Column Grid) */}
       {activeTab === 'headers' ? (
-        <section aria-label="标准库标头目录" className="flex flex-col gap-6 lg:flex-row lg:items-start">
-          {/* Left Sticky Borderless Magic UI FileTree (collapsible disclosure on mobile so header cards appear above the fold) */}
+        <section aria-label={copy.sectionAria} className="flex flex-col gap-6 lg:flex-row lg:items-start">
+          {/* Left Sticky Borderless Magic UI FileTree */}
           <aside className="shrink-0 lg:sticky lg:top-[4.5rem] lg:w-64 lg:self-start lg:border-r lg:border-border/60 lg:pr-3">
             {/* Mobile compact disclosure trigger */}
             <div className="flex items-center justify-between gap-2 rounded-lg border border-border/75 bg-secondary/30 px-3 py-2 lg:hidden">
@@ -642,7 +716,9 @@ export function HeadersPage() {
               >
                 <FolderIcon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                 <span className="truncate">
-                  {activeGroup ? `领域：${activeGroup}` : `按领域浏览（${treeGrouped.length} 类）`}
+                  {activeGroup
+                    ? copy.domainPrefix(activeGroup)
+                    : copy.browseDomainsCount(treeGrouped.length)}
                 </span>
                 <ChevronDown
                   className={cn(
@@ -657,21 +733,23 @@ export function HeadersPage() {
                   onClick={() => setActiveGroup(null)}
                   className="shrink-0 cursor-pointer border-l border-border/80 pl-2 text-[11px] font-medium text-muted-foreground hover:text-foreground"
                 >
-                  全部
+                  {copy.all}
                 </button>
               )}
             </div>
 
             {/* Desktop rail heading */}
             <div className="mb-2 hidden items-center justify-between px-1.5 lg:flex">
-              <span className="text-[11px] font-medium text-muted-foreground">按领域浏览</span>
+              <span className="text-[11px] font-medium text-muted-foreground">
+                {copy.browseByDomain}
+              </span>
               {activeGroup && (
                 <button
                   type="button"
                   onClick={() => setActiveGroup(null)}
                   className="cursor-pointer text-[11px] font-medium text-foreground underline underline-offset-2 hover:opacity-75"
                 >
-                  显示全部
+                  {copy.showAll}
                 </button>
               )}
             </div>
@@ -683,6 +761,7 @@ export function HeadersPage() {
               )}
             >
               <Tree
+                key={locale}
                 initialExpandedItems={initialExpanded}
                 initialSelectedId={selectedSlug ?? undefined}
                 indicator
@@ -716,7 +795,7 @@ export function HeadersPage() {
                           setActiveGroup(h.group);
                         }}
                         onClick={(e) => e.stopPropagation()}
-                        onDoubleClick={() => navigate(slugToRoute(h.slug))}
+                        onDoubleClick={() => navigate(slugToRoute(h.slug, locale))}
                         className="w-full max-w-full justify-start gap-2 pr-2.5 pl-1.5 py-1 text-left font-mono text-xs text-muted-foreground hover:bg-secondary/70 hover:text-foreground"
                       >
                         <span className="min-w-0 flex-1 truncate">{h.name}</span>
@@ -733,7 +812,7 @@ export function HeadersPage() {
                   elements={treeElements}
                   className="h-7 rounded-md border border-border/80 bg-background/95 px-2 text-[11px] font-medium text-muted-foreground backdrop-blur-sm hover:bg-secondary hover:text-foreground"
                 >
-                  展开 / 收起
+                  {copy.expandCollapse}
                 </CollapseButton>
               </Tree>
             </div>
@@ -744,7 +823,7 @@ export function HeadersPage() {
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono">
-                  {filteredHeaders.length} / {counts.total} 个标头
+                  {copy.headersRatio(filteredHeaders.length, counts.total)}
                 </span>
                 {activeGroup && (
                   <span className="inline-flex items-center gap-1 rounded-md border border-border/80 bg-secondary/50 px-2 py-0.5 text-[11px] text-foreground">
@@ -752,7 +831,7 @@ export function HeadersPage() {
                     <button
                       type="button"
                       onClick={() => setActiveGroup(null)}
-                      aria-label="清除分组筛选"
+                      aria-label={copy.clearGroupFilter}
                       className="cursor-pointer text-muted-foreground hover:text-foreground"
                     >
                       <X className="h-3 w-3" />
@@ -765,7 +844,7 @@ export function HeadersPage() {
                     <button
                       type="button"
                       onClick={() => setStdFilter('ALL')}
-                      aria-label="清除标准筛选"
+                      aria-label={copy.clearStdFilter}
                       className="cursor-pointer text-muted-foreground hover:text-foreground"
                     >
                       <X className="h-3 w-3" />
@@ -774,7 +853,7 @@ export function HeadersPage() {
                 )}
               </div>
               <span className="hidden text-[11px] text-muted-foreground/80 sm:inline">
-                双击左侧标头直达文档
+                {copy.dblClickHint}
               </span>
             </div>
 
@@ -784,7 +863,7 @@ export function HeadersPage() {
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <Link
-                      to={slugToRoute(selectedHeader.slug)}
+                      to={slugToRoute(selectedHeader.slug, locale)}
                       className="inline-flex items-center font-mono text-sm font-semibold text-foreground transition-colors hover:text-primary"
                     >
                       <HyperText
@@ -829,7 +908,7 @@ export function HeadersPage() {
                       {copiedName === selectedHeader.name ? (
                         <>
                           <Check className="h-3 w-3 text-emerald-500" />
-                          <span>已复制</span>
+                          <span>{copy.copied}</span>
                         </>
                       ) : (
                         <>
@@ -840,16 +919,16 @@ export function HeadersPage() {
                     </button>
                   </GlareHover>
                   <Link
-                    to={slugToRoute(selectedHeader.slug)}
+                    to={slugToRoute(selectedHeader.slug, locale)}
                     className="inline-flex items-center gap-1 rounded-md bg-foreground px-3 py-1.5 text-xs font-medium text-background transition-opacity hover:opacity-85"
                   >
-                    <span>文档</span>
+                    <span>{copy.openDoc}</span>
                     <ArrowUpRight className="h-3.5 w-3.5" />
                   </Link>
                   <button
                     type="button"
                     onClick={() => setSelectedSlug(null)}
-                    aria-label="关闭标头聚焦"
+                    aria-label={copy.closeFocus}
                     className="cursor-pointer rounded-md p-1 text-muted-foreground hover:text-foreground"
                   >
                     <X className="h-3.5 w-3.5" />
@@ -861,7 +940,7 @@ export function HeadersPage() {
             {/* Clean 3-Column Hairline Grid */}
             {filteredHeaders.length === 0 ? (
               <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border/80 px-6 py-14 text-center">
-                <p className="text-sm font-medium text-foreground">没有符合条件的标头</p>
+                <p className="text-sm font-medium text-foreground">{copy.empty}</p>
                 <button
                   type="button"
                   onClick={() => {
@@ -872,7 +951,7 @@ export function HeadersPage() {
                   }}
                   className="mt-3 cursor-pointer rounded-md border border-border/80 bg-background px-3 py-1.5 text-xs font-medium text-foreground hover:bg-secondary"
                 >
-                  重置筛选
+                  {copy.resetFilters}
                 </button>
               </div>
             ) : (
@@ -882,7 +961,7 @@ export function HeadersPage() {
                     const isSelected = selectedSlug === h.slug;
                     const isCopied = copiedName === h.name;
                     const hasDeprecation =
-                      Boolean(h.deprecated) || /弃用|摒弃|已移除/.test(h.description);
+                      Boolean(h.deprecated) || /弃用|摒弃|已移除|deprecated|removed/i.test(h.description);
 
                     return (
                       <article
@@ -895,7 +974,7 @@ export function HeadersPage() {
                         <div>
                           <div className="flex items-center justify-between gap-2">
                             <Link
-                              to={slugToRoute(h.slug)}
+                              to={slugToRoute(h.slug, locale)}
                               onClick={() => setSelectedSlug(h.slug)}
                               className="truncate font-mono text-[13.5px] font-semibold text-foreground transition-colors hover:text-primary"
                             >
@@ -927,7 +1006,7 @@ export function HeadersPage() {
                             </button>
                             {hasDeprecation && (
                               <span
-                                title={h.deprecated ?? '含弃用说明'}
+                                title={h.deprecated ?? copy.deprecationHint}
                                 className="inline-flex shrink-0 items-center gap-0.5 text-[10px] text-amber-600 dark:text-amber-400"
                               >
                                 <AlertTriangle className="h-3 w-3" />
@@ -945,7 +1024,7 @@ export function HeadersPage() {
                             <button
                               type="button"
                               onClick={() => void copyInclude(h.name)}
-                              title={`复制 #include ${h.name}`}
+                              title={copy.copyIncludeTitle(h.name)}
                               className={cn(
                                 'inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] transition-colors',
                                 isCopied
@@ -956,7 +1035,7 @@ export function HeadersPage() {
                               {isCopied ? (
                                 <>
                                   <Check className="h-3 w-3" />
-                                  <span>已复制</span>
+                                  <span>{copy.copied}</span>
                                 </>
                               ) : (
                                 <>
@@ -977,10 +1056,10 @@ export function HeadersPage() {
         </section>
       ) : (
         /* TAB 2: STL Container Complexity Reference Table */
-        <section aria-label="STL 容器时间复杂度与内存权衡">
+        <section aria-label={copy.containersAria}>
           <div className="mb-4 flex flex-col justify-between gap-3 md:flex-row md:items-center">
             <div className="flex flex-wrap items-center gap-1">
-              {CONTAINER_FAMILIES.map((fam) => (
+              {containerFamilies.map((fam) => (
                 <button
                   key={fam.id}
                   type="button"
@@ -1002,7 +1081,7 @@ export function HeadersPage() {
                 O(1)
               </span>
               <span className="rounded border border-teal-500/25 bg-teal-500/10 px-1.5 py-0.5 text-teal-700 dark:text-teal-300">
-                O(1) 均摊
+                {copy.amortized}
               </span>
               <span className="rounded border border-blue-500/25 bg-blue-500/10 px-1.5 py-0.5 text-blue-700 dark:text-blue-300">
                 O(log n)
@@ -1022,15 +1101,15 @@ export function HeadersPage() {
                 <thead>
                   <tr className="border-b border-border/75 bg-secondary/35 text-[11px] font-medium text-muted-foreground">
                     <th className="sticky left-0 z-10 border-r border-border/60 bg-secondary/95 py-2.5 pr-3 pl-4 backdrop-blur-sm lg:static lg:border-r-0 lg:bg-transparent">
-                      容器 / 标头
+                      {copy.colContainer}
                     </th>
-                    <th className="px-3 py-2.5">随机访问</th>
-                    <th className="px-3 py-2.5">头部增删</th>
-                    <th className="px-3 py-2.5">尾部增删</th>
-                    <th className="px-3 py-2.5">中间增删</th>
-                    <th className="px-3 py-2.5">查找</th>
-                    <th className="px-3 py-2.5">内存布局 / 局部性</th>
-                    <th className="py-2.5 pr-4 pl-3">迭代器失效</th>
+                    <th className="px-3 py-2.5">{copy.colRandom}</th>
+                    <th className="px-3 py-2.5">{copy.colFront}</th>
+                    <th className="px-3 py-2.5">{copy.colBack}</th>
+                    <th className="px-3 py-2.5">{copy.colMiddle}</th>
+                    <th className="px-3 py-2.5">{copy.colLookup}</th>
+                    <th className="px-3 py-2.5">{copy.colMemory}</th>
+                    <th className="py-2.5 pr-4 pl-3">{copy.colInvalidation}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
@@ -1053,7 +1132,7 @@ export function HeadersPage() {
                           )}
                         >
                           <Link
-                            to={slugToRoute(c.slug)}
+                            to={slugToRoute(c.slug, locale)}
                             className="group inline-flex items-center gap-1 font-mono text-[13px] font-semibold text-foreground transition-colors hover:text-primary"
                           >
                             <span>{c.name}</span>
@@ -1076,19 +1155,19 @@ export function HeadersPage() {
                           </div>
                         </td>
                         <td className="px-3 py-3">
-                          <ComplexityBadge cell={c.randomAccess} />
+                          <ComplexityBadge cell={c.randomAccess} locale={locale} />
                         </td>
                         <td className="px-3 py-3">
-                          <ComplexityBadge cell={c.frontOps} />
+                          <ComplexityBadge cell={c.frontOps} locale={locale} />
                         </td>
                         <td className="px-3 py-3">
-                          <ComplexityBadge cell={c.backOps} />
+                          <ComplexityBadge cell={c.backOps} locale={locale} />
                         </td>
                         <td className="px-3 py-3">
-                          <ComplexityBadge cell={c.middleOps} />
+                          <ComplexityBadge cell={c.middleOps} locale={locale} />
                         </td>
                         <td className="px-3 py-3">
-                          <ComplexityBadge cell={c.lookup} />
+                          <ComplexityBadge cell={c.lookup} locale={locale} />
                         </td>
                         <td className="max-w-[220px] px-3 py-3">
                           <div className="flex items-center gap-1.5 text-[11px]">
@@ -1102,15 +1181,16 @@ export function HeadersPage() {
                               )}
                             />
                             <span className="font-medium text-foreground">
-                              局部性：{c.cacheLocality}
+                              {copy.localityPrefix}
+                              {locale === 'en' ? c.enCacheLocality : c.cacheLocality}
                             </span>
                           </div>
                           <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
-                            {c.memoryLayout}
+                            {locale === 'en' ? c.enMemoryLayout : c.memoryLayout}
                           </p>
                         </td>
                         <td className="max-w-[240px] py-3 pr-4 pl-3 text-[11px] leading-relaxed text-muted-foreground">
-                          {c.invalidationRisk}
+                          {locale === 'en' ? c.enInvalidationRisk : c.invalidationRisk}
                         </td>
                       </tr>
                     );
@@ -1126,13 +1206,15 @@ export function HeadersPage() {
                   {activeContainerSpec.name}
                 </span>
                 <span className="mx-2 text-muted-foreground">·</span>
-                <span className="text-muted-foreground">{activeContainerSpec.useCase}</span>
+                <span className="text-muted-foreground">
+                  {locale === 'en' ? activeContainerSpec.enUseCase : activeContainerSpec.useCase}
+                </span>
               </div>
               <Link
-                to={slugToRoute(activeContainerSpec.slug)}
+                to={slugToRoute(activeContainerSpec.slug, locale)}
                 className="inline-flex shrink-0 items-center gap-1 font-mono text-xs font-medium text-foreground hover:text-primary"
               >
-                <span>查看手册</span>
+                <span>{copy.viewManual}</span>
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </Link>
             </div>

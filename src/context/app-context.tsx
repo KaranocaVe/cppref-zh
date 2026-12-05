@@ -1,4 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { extractLocaleFromPathname, swapPathnameLocale } from '@/lib/slug';
 import type {
   AnalyticsData,
   CppStandardFilter,
@@ -6,6 +8,7 @@ import type {
   HeaderEntry,
   NavMenu,
   SearchEntry,
+  SiteLocale,
 } from '@/types/content';
 
 export interface BookmarkItem {
@@ -21,7 +24,11 @@ export interface RecentItem {
   visitedAt: number;
 }
 
+type LocaleMap<T> = Record<SiteLocale, T | null>;
+
 interface AppContextValue {
+  locale: SiteLocale;
+  switchLocale: (next: SiteLocale) => void;
   isDark: boolean;
   standardFilter: CppStandardFilter;
   setStandardFilter: (std: CppStandardFilter) => void;
@@ -35,24 +42,36 @@ interface AppContextValue {
   isBookmarked: (slug: string) => boolean;
   recents: RecentItem[];
   recordVisit: (slug: string, title: string) => void;
-  // Lazily loaded shared datasets
+  // Lazily loaded per-locale datasets (active locale exposed directly + full locale maps)
   searchIndex: SearchEntry[] | null;
-  ensureSearchIndex: () => Promise<SearchEntry[]>;
+  ensureSearchIndex: (targetLocale?: SiteLocale) => Promise<SearchEntry[]>;
   navMenus: Record<string, NavMenu> | null;
-  ensureNavMenus: () => Promise<Record<string, NavMenu>>;
+  navMenusByLocale: LocaleMap<Record<string, NavMenu>>;
+  ensureNavMenus: (targetLocale?: SiteLocale) => Promise<Record<string, NavMenu>>;
   analytics: AnalyticsData | null;
-  ensureAnalytics: () => Promise<AnalyticsData>;
+  ensureAnalytics: (targetLocale?: SiteLocale) => Promise<AnalyticsData>;
   headers: HeaderEntry[] | null;
-  ensureHeaders: () => Promise<HeaderEntry[]>;
+  ensureHeaders: (targetLocale?: SiteLocale) => Promise<HeaderEntry[]>;
   glossary: GlossaryTerm[] | null;
   ensureGlossary: () => Promise<GlossaryTerm[]>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
 
+const STORAGE_LOCALE = 'cppref_locale_v1';
 const STORAGE_STD = 'cppref_std_filter';
 const STORAGE_BOOKMARKS = 'cppref_bookmarks_v1';
 const STORAGE_RECENTS = 'cppref_recents_v1';
+
+export function getSavedLocale(): SiteLocale {
+  try {
+    const saved = localStorage.getItem(STORAGE_LOCALE);
+    if (saved === 'en' || saved === 'zh') return saved;
+  } catch {
+    // ignore
+  }
+  return 'zh';
+}
 
 function readJsonStorage<T>(key: string, fallback: T): T {
   try {
@@ -64,6 +83,44 @@ function readJsonStorage<T>(key: string, fallback: T): T {
 }
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const routeLocale = extractLocaleFromPathname(location.pathname);
+  const [preferredLocale, setPreferredLocale] = useState<SiteLocale>(() =>
+    routeLocale ?? getSavedLocale(),
+  );
+  const locale: SiteLocale = routeLocale ?? preferredLocale;
+
+  useEffect(() => {
+    if (routeLocale && routeLocale !== preferredLocale) {
+      setPreferredLocale(routeLocale);
+    }
+    try {
+      localStorage.setItem(STORAGE_LOCALE, locale);
+    } catch {
+      // ignore
+    }
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = locale === 'en' ? 'en' : 'zh-CN';
+    }
+  }, [routeLocale, preferredLocale, locale]);
+
+  const switchLocale = useCallback(
+    (next: SiteLocale) => {
+      if (next === locale) return;
+      setPreferredLocale(next);
+      try {
+        localStorage.setItem(STORAGE_LOCALE, next);
+      } catch {
+        // ignore
+      }
+      const nextPath = swapPathnameLocale(location.pathname, next);
+      navigate(`${nextPath}${location.search}${location.hash}`);
+    },
+    [locale, location.pathname, location.search, location.hash, navigate],
+  );
+
   const [isDark, setIsDark] = useState<boolean>(() =>
     typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : false,
   );
@@ -86,6 +143,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const clearSearchInitialQuery = useCallback(() => {
     setSearchInitialQuery('');
   }, []);
+
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>(() =>
     readJsonStorage<BookmarkItem[]>(STORAGE_BOOKMARKS, []),
   );
@@ -93,10 +151,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     readJsonStorage<RecentItem[]>(STORAGE_RECENTS, []),
   );
 
-  const [searchIndex, setSearchIndex] = useState<SearchEntry[] | null>(null);
-  const [navMenus, setNavMenus] = useState<Record<string, NavMenu> | null>(null);
-  const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
-  const [headers, setHeaders] = useState<HeaderEntry[] | null>(null);
+  const [searchByLocale, setSearchByLocale] = useState<LocaleMap<SearchEntry[]>>({
+    zh: null,
+    en: null,
+  });
+  const [menusByLocale, setMenusByLocale] = useState<LocaleMap<Record<string, NavMenu>>>({
+    zh: null,
+    en: null,
+  });
+  const [analyticsByLocale, setAnalyticsByLocale] = useState<LocaleMap<AnalyticsData>>({
+    zh: null,
+    en: null,
+  });
+  const [headersByLocale, setHeadersByLocale] = useState<LocaleMap<HeaderEntry[]>>({
+    zh: null,
+    en: null,
+  });
   const [glossary, setGlossary] = useState<GlossaryTerm[] | null>(null);
 
   const inflightRef = useRef<Record<string, Promise<unknown> | undefined>>({});
@@ -201,21 +271,49 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const ensureSearchIndex = useCallback(
-    () => fetchOnce('search', '/data/search-index.json', searchIndex, setSearchIndex),
-    [fetchOnce, searchIndex],
+    (targetLocale: SiteLocale = locale) =>
+      fetchOnce(
+        `search:${targetLocale}`,
+        `/data/${targetLocale}/search-index.json`,
+        searchByLocale[targetLocale],
+        (data) => setSearchByLocale((prev) => ({ ...prev, [targetLocale]: data })),
+      ),
+    [fetchOnce, locale, searchByLocale],
   );
+
   const ensureNavMenus = useCallback(
-    () => fetchOnce('menus', '/data/nav-menus.json', navMenus, setNavMenus),
-    [fetchOnce, navMenus],
+    (targetLocale: SiteLocale = locale) =>
+      fetchOnce(
+        `menus:${targetLocale}`,
+        `/data/${targetLocale}/nav-menus.json`,
+        menusByLocale[targetLocale],
+        (data) => setMenusByLocale((prev) => ({ ...prev, [targetLocale]: data })),
+      ),
+    [fetchOnce, locale, menusByLocale],
   );
+
   const ensureAnalytics = useCallback(
-    () => fetchOnce('analytics', '/data/analytics.json', analytics, setAnalytics),
-    [fetchOnce, analytics],
+    (targetLocale: SiteLocale = locale) =>
+      fetchOnce(
+        `analytics:${targetLocale}`,
+        `/data/${targetLocale}/analytics.json`,
+        analyticsByLocale[targetLocale],
+        (data) => setAnalyticsByLocale((prev) => ({ ...prev, [targetLocale]: data })),
+      ),
+    [fetchOnce, locale, analyticsByLocale],
   );
+
   const ensureHeaders = useCallback(
-    () => fetchOnce('headers', '/data/headers.json', headers, setHeaders),
-    [fetchOnce, headers],
+    (targetLocale: SiteLocale = locale) =>
+      fetchOnce(
+        `headers:${targetLocale}`,
+        `/data/${targetLocale}/headers.json`,
+        headersByLocale[targetLocale],
+        (data) => setHeadersByLocale((prev) => ({ ...prev, [targetLocale]: data })),
+      ),
+    [fetchOnce, locale, headersByLocale],
   );
+
   const ensureGlossary = useCallback(
     () => fetchOnce('glossary', '/data/glossary.json', glossary, setGlossary),
     [fetchOnce, glossary],
@@ -223,6 +321,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<AppContextValue>(
     () => ({
+      locale,
+      switchLocale,
       isDark,
       standardFilter,
       setStandardFilter,
@@ -236,34 +336,40 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       isBookmarked,
       recents,
       recordVisit,
-      searchIndex,
+      searchIndex: searchByLocale[locale],
       ensureSearchIndex,
-      navMenus,
+      navMenus: menusByLocale[locale],
+      navMenusByLocale: menusByLocale,
       ensureNavMenus,
-      analytics,
+      analytics: analyticsByLocale[locale],
       ensureAnalytics,
-      headers,
+      headers: headersByLocale[locale],
       ensureHeaders,
       glossary,
       ensureGlossary,
     }),
     [
+      locale,
+      switchLocale,
       isDark,
       standardFilter,
       setStandardFilter,
       searchOpen,
+      searchInitialQuery,
+      openSearchWith,
+      clearSearchInitialQuery,
       bookmarks,
       toggleBookmark,
       isBookmarked,
       recents,
       recordVisit,
-      searchIndex,
+      searchByLocale,
       ensureSearchIndex,
-      navMenus,
+      menusByLocale,
       ensureNavMenus,
-      analytics,
+      analyticsByLocale,
       ensureAnalytics,
-      headers,
+      headersByLocale,
       ensureHeaders,
       glossary,
       ensureGlossary,
